@@ -1,0 +1,11 @@
+[package]
+name = "verifier"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tokio = { version = "1.38.0", features = ["full", "rt-multi-thread"] }
+alloy = { path = '/home/hao/extra_disk/blockchain/alloy/alloy/crates/alloy', features = ["full"] }
+futures-util = "0.3.30"
+eyre = "0.6.12"
+anyhow = "1.0.86"
