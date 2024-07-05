@@ -9,3 +9,4 @@ alloy = { path = '/home/hao/extra_disk/blockchain/alloy/alloy/crates/alloy', fea
 futures-util = "0.3.30"
 eyre = "0.6.12"
 anyhow = "1.0.86"
+reqwest = "0.12.5"
