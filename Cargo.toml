@@ -6,7 +6,9 @@ edition = "2021"
 [dependencies]
 tokio = { version = "1.38.0", features = ["full", "rt-multi-thread"] }
 alloy = { path = '/home/hao/extra_disk/blockchain/alloy/alloy/crates/alloy', features = ["full"] }
+minio = { git = 'https://github.com/minio/minio-rs', rev = 'b19513c90fa4' }
 futures-util = "0.3.30"
 eyre = "0.6.12"
 anyhow = "1.0.86"
 reqwest = "0.12.5"
+lazy_static = "1.5.0"

@@ -1,7 +1,5 @@
 use crate::chain::ChainRpc;
-use crate::chain::Inference;
 use crate::chain::Verifier;
-use alloy::{primitives::address, rpc::types::Log};
 use alloy::{
     primitives::{address, utils::parse_ether, U256},
     rpc::types::Log,

@@ -1,5 +1,7 @@
 mod chain;
 mod node;
+mod s3_minio;
+
 use anyhow::Result;
 use chain::ChainRpc;
 use node::Node;

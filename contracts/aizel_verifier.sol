@@ -24,14 +24,22 @@ contract Inference is Ownable {
     mapping(uint256 => RequestRecord) public requestRecords;
     uint256 public nextRequestId;
 
+    // Mapping verifier => stake amount
     mapping(address => uint256) public verifiers;
     uint256 public totalStakes;
 
+    // Mapping requestId => closed or not
     mapping(uint256 => bool) public inferenceVerified;
+    // Mapping requestId => verifiers voting Yes
     mapping(uint256 => address[]) public votesY;
+    // Mapping requestId => verifiers voting No
     mapping(uint256 => address[]) public votesN;
+    // Mapping requestId => amount for No, Yes, and both
     mapping(uint256 => uint256[3]) public votesValue;
+    // Mapping requestId => (verifier => has voted or not)
     mapping(address => mapping(uint256 => bool)) public hasVoted;
+    // Mapping verifier => the number of votes in process, this is for withdrawal
+    mapping(address => uint256) public voteInProcess;
 
     event InferenceRequested(
         uint256 indexed requestId,
@@ -56,21 +64,43 @@ contract Inference is Ownable {
         totalStakes += msg.value;
     }
 
+    function withdrawVerifiers() external {
+        address sender = msg.sender;
+        uint256 amount = verifiers[sender];
+
+        require(voteInProcess[sender] == 0, "your vote is in process");
+
+        if (amount == 0) {
+            return;
+        }
+
+        totalStakes -= amount;
+        delete verifiers[sender];
+        payable(sender).transfer(amount);
+
+    }
+
     function vote(uint256 inferId, bool res) external {
+        address sender = msg.sender;
+
         require(verifiers[msg.sender] >= 32 ether, "only full staked verifiers can vote");
         require(!inferenceVerified[inferId], "the inference verification has been closed");
         require(!hasVoted[msg.sender][inferId], "cannot double vote");
+
         if (res) {
-            votesY[inferId].push(msg.sender);
-            votesValue[inferId][1] += verifiers[msg.sender];
+            votesY[inferId].push(sender);
+            votesValue[inferId][1] += verifiers[sender];
         } else {
-            votesN[inferId].push(msg.sender);
-            votesValue[inferId][0] += verifiers[msg.sender];
+            votesN[inferId].push(sender);
+            votesValue[inferId][0] += verifiers[sender];
         }
 
-        votesValue[inferId][2] += verifiers[msg.sender];
-        hasVoted[msg.sender][inferId] = true;
+        votesValue[inferId][2] += verifiers[sender];
+        hasVoted[sender][inferId] = true;
+        voteInProcess[sender]++;
 
+		// TODO: the verifier which calls vote() and jump into this spends more gas
+		// than other ones.
         if (votesValue[inferId][2].mul(3) > totalStakes.mul(2)) {
             inferenceVerified[inferId] = true;
             issueSlashAndReward(inferId);
@@ -88,6 +118,7 @@ contract Inference is Ownable {
 
             totalStakes += rewards;
             verifiers[ver] += rewards;
+            voteInProcess[ver]--;
         }
 
         for (uint256 i = 0; i < slashList.length; i++) {
@@ -96,6 +127,7 @@ contract Inference is Ownable {
 
             totalStakes -= slashment;
             verifiers[ver] -= slashment;
+            voteInProcess[ver]--;
         }
     }
 
