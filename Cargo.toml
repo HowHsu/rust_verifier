@@ -12,3 +12,9 @@ eyre = "0.6.12"
 anyhow = "1.0.86"
 reqwest = "0.12.5"
 lazy_static = "1.5.0"
+#common = { git = "https://github.com/AizelNetwork/AizelInference", branch = 'main' }
+common = { path = "/home/hao/extra_disk/blockchain/aizel/AizelInference/common" }
+serde = "1.0.204"
+jsonwebtoken = "9.3.0"
+url = "2.5.2"
+log = "0.4.22"
