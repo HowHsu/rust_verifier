@@ -1,9 +1,9 @@
 use alloy::{
     network::{Ethereum, EthereumWallet},
-    primitives::{utils::parse_ether, U256},
+    primitives::{utils::parse_ether, Address, U256},
     providers::{
         fillers::{ChainIdFiller, FillProvider, GasFiller, JoinFill, NonceFiller, WalletFiller},
-        Identity, ProviderBuilder, RootProvider, WsConnect,
+        Identity, ProviderBuilder, RootProvider,
     },
     signers::local::PrivateKeySigner,
     sol,
@@ -29,14 +29,17 @@ type VerifierContract = VerifierInstance<HC, FP>;
 
 #[derive(Clone)]
 pub struct VerifierCon {
-    ws: WsConnect,
     contract: VerifierContract,
+    signer_addr: Address,
 }
 
 impl VerifierCon {
-    pub fn new(http_url: &str, ws_url: &str, contract_addr: &str) -> Self {
-        let ws = WsConnect::new(ws_url);
-        let signer: PrivateKeySigner = "".parse().unwrap();
+    pub fn new(http_url: &str, _ws_url: &str, contract_addr: &str) -> Self {
+        let signer: PrivateKeySigner =
+            "dc9b0465bf27c020013fe3208dfbe48ce5a6b84f988ad89e0fc8fbb341a721c6"
+                .parse()
+                .unwrap();
+        let signer_addr = signer.address();
         let wallet = EthereumWallet::from(signer);
         let http_provider = ProviderBuilder::new()
             .with_recommended_fillers()
@@ -44,12 +47,23 @@ impl VerifierCon {
             .on_http(Url::parse(http_url).unwrap());
 
         Self {
-            ws: ws,
             contract: Verifier::new(contract_addr.parse().unwrap(), http_provider),
+            signer_addr: signer_addr,
         }
     }
 
-    pub async fn stake(&self, nr_token: &str) {
+    pub async fn is_active_verifier(&self) -> bool {
+        let Verifier::verifiersReturn { _0 } = self
+            .contract
+            .verifiers(self.signer_addr)
+            .call()
+            .await
+            .unwrap();
+        //        _0 >= parse_ether("32").unwrap()
+        _0 >= U256::from(100)
+    }
+
+    pub async fn _stake(&self, nr_token: &str) {
         let call_builder = self
             .contract
             .stakeVerifiers()
@@ -58,7 +72,7 @@ impl VerifierCon {
         let _receipt = pending_tx.get_receipt().await;
     }
 
-    pub async fn withdraw() {}
+    pub async fn _withdraw() {}
 
     pub async fn vote(&self, req_id: U256, res: bool) {
         let call_builder = self.contract.vote(req_id, res);

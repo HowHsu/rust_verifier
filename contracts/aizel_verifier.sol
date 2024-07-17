@@ -7,6 +7,8 @@ import "@openzeppelin/contracts/utils/math/SafeMath.sol";
 contract Verifier {
     using SafeMath for uint256;
 
+	uint256 public constant STAKE_AMOUNT = 100;
+
     // Mapping verifier => stake amount
     mapping(address => uint256) public verifiers;
     uint256 public totalStakes;
@@ -28,7 +30,7 @@ contract Verifier {
 
     function stakeVerifiers() external payable {
         if (verifiers[msg.sender] == 0) {
-            require(msg.value >= 32 ether, "Stake value smaller than 32 ether");
+            require(msg.value >= STAKE_AMOUNT, "Not enough stake value");
         }
 
         verifiers[msg.sender] += msg.value;
@@ -54,7 +56,7 @@ contract Verifier {
     function vote(uint256 reqId, bool res) external {
         address sender = msg.sender;
 
-        require(verifiers[msg.sender] >= 32 ether, "only full staked verifiers can vote");
+        require(verifiers[msg.sender] >= STAKE_AMOUNT, "only full staked verifiers can vote");
         require(!requestVerified[reqId], "the inference verification has been closed");
         require(!hasVoted[msg.sender][reqId], "cannot double vote");
 
@@ -101,6 +103,5 @@ contract Verifier {
             voteInProcess[ver]--;
         }
     }
-
 }
 
