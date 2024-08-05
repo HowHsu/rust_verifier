@@ -1,4 +1,4 @@
-use crate::chain::{inference::InferenceCon, verifier::VerifierCon};
+use crate::chain::{inference::InferenceCon, verify::VerifyCon};
 use alloy::{primitives::U256, rpc::types::BlockNumberOrTag};
 use anyhow::anyhow;
 use anyhow::Result;
@@ -10,14 +10,14 @@ use tokio::{self, sync::broadcast};
 use verifier::gcp_verifier::GcpVerifier;
 
 pub struct Node {
-    verifier_con: VerifierCon,
+    verify_con: VerifyCon,
     inference_con: InferenceCon,
     // should be HashMap<i32, dyn TeeVerifier>, but cannot 'cause return value of verify
     verifiers: HashMap<u32, GcpVerifier>,
 }
 
 impl Node {
-    pub fn new(vc: VerifierCon, ic: InferenceCon) -> Self {
+    pub fn new(vc: VerifyCon, ic: InferenceCon) -> Self {
         let mut verifiers = HashMap::new();
         let image_reference =
             "asia-docker.pkg.dev/bionic-mercury-421809/aizel/aizel_inference:0.1.0";
@@ -37,7 +37,7 @@ impl Node {
         );
 
         Self {
-            verifier_con: vc,
+            verify_con: vc,
             inference_con: ic,
             verifiers,
         }
@@ -65,7 +65,7 @@ impl Node {
         tee_type: u32,
         report: String,
     ) -> tokio::task::JoinHandle<()> {
-        let ver_con = self.verifier_con.clone();
+        let ver_con = self.verify_con.clone();
 
         let verifier_runner = match self.verifiers.get(&tee_type) {
             Some(&ref runner) => runner.clone(),
@@ -145,9 +145,7 @@ impl Node {
     }
 
     async fn check_staking(&self) -> bool {
-        let ver_con = self.verifier_con.clone();
-
-        ver_con.is_active_verifier().await
+        true
     }
 
     pub async fn run(self: Arc<Self>) -> Result<()> {

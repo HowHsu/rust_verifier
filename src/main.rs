@@ -3,7 +3,7 @@ mod node;
 mod s3_minio;
 
 use anyhow::Result;
-use chain::{inference::InferenceCon, verifier::VerifierCon};
+use chain::{inference::InferenceCon, verify::VerifyCon};
 use node::Node;
 use std::sync::Arc;
 
@@ -16,17 +16,13 @@ static INFERENCE_CONTRACT_ADDR: &str = "";
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let verifier_con = VerifierCon::new(
-        CHAIN_HTTP_API_END,
-        CHAIN_WS_API_END,
-        VERIFY_CONTRACT_ADDR,
-    );
+    let verify_con = VerifyCon::new(CHAIN_HTTP_API_END, CHAIN_WS_API_END, VERIFY_CONTRACT_ADDR);
     let inference_con = InferenceCon::new(
         CHAIN_HTTP_API_END,
         CHAIN_WS_API_END,
         INFERENCE_CONTRACT_ADDR,
     );
-    let verifier_node = Arc::new(Node::new(verifier_con, inference_con.await));
+    let verifier_node = Arc::new(Node::new(verify_con, inference_con.await));
 
     _ = verifier_node.run().await?;
 
