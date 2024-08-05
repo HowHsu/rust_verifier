@@ -52,6 +52,108 @@
 		"type": "event"
 	},
 	{
+		"anonymous": false,
+		"inputs": [
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "service_count",
+				"type": "uint256"
+			},
+			{
+				"components": [
+					{
+						"internalType": "string",
+						"name": "name",
+						"type": "string"
+					},
+					{
+						"internalType": "address",
+						"name": "serviceAddr",
+						"type": "address"
+					},
+					{
+						"internalType": "address",
+						"name": "serviceNodeAddr",
+						"type": "address"
+					}
+				],
+				"indexed": false,
+				"internalType": "struct Verifier.VerifiedService",
+				"name": "vs",
+				"type": "tuple"
+			}
+		],
+		"name": "ServiceRegistered",
+		"type": "event"
+	},
+	{
+		"inputs": [],
+		"name": "getAllServices",
+		"outputs": [
+			{
+				"components": [
+					{
+						"internalType": "string",
+						"name": "name",
+						"type": "string"
+					},
+					{
+						"internalType": "address",
+						"name": "serviceAddr",
+						"type": "address"
+					},
+					{
+						"internalType": "address",
+						"name": "serviceNodeAddr",
+						"type": "address"
+					}
+				],
+				"internalType": "struct Verifier.VerifiedService[]",
+				"name": "",
+				"type": "tuple[]"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "uint256",
+				"name": "index",
+				"type": "uint256"
+			}
+		],
+		"name": "getService",
+		"outputs": [
+			{
+				"components": [
+					{
+						"internalType": "string",
+						"name": "name",
+						"type": "string"
+					},
+					{
+						"internalType": "address",
+						"name": "serviceAddr",
+						"type": "address"
+					},
+					{
+						"internalType": "address",
+						"name": "serviceNodeAddr",
+						"type": "address"
+					}
+				],
+				"internalType": "struct Verifier.VerifiedService",
+				"name": "",
+				"type": "tuple"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
 		"inputs": [],
 		"name": "owner",
 		"outputs": [
@@ -67,14 +169,26 @@
 	{
 		"inputs": [
 			{
-				"internalType": "address",
-				"name": "serviceContractAddr",
-				"type": "address"
-			},
-			{
-				"internalType": "address",
-				"name": "serviceNodeContractAddr",
-				"type": "address"
+				"components": [
+					{
+						"internalType": "string",
+						"name": "name",
+						"type": "string"
+					},
+					{
+						"internalType": "address",
+						"name": "serviceAddr",
+						"type": "address"
+					},
+					{
+						"internalType": "address",
+						"name": "serviceNodeAddr",
+						"type": "address"
+					}
+				],
+				"internalType": "struct Verifier.VerifiedService",
+				"name": "vs",
+				"type": "tuple"
 			}
 		],
 		"name": "registerService",

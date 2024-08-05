@@ -1,45 +1,42 @@
-use crate::chain::{inference::InferenceCon, verify::VerifyCon};
-use alloy::{primitives::U256, rpc::types::BlockNumberOrTag};
+use crate::chain::verify::VerifyCon;
+use crate::services::{init_services, service::Service};
+use alloy::sol_types::SolEvent;
+use alloy::{
+    primitives::{Address, U256},
+    providers::{Provider, ProviderBuilder, WsConnect},
+    rpc::types::{BlockNumberOrTag, Filter},
+    sol,
+};
 use anyhow::anyhow;
 use anyhow::Result;
-use common::tee::{verifier::TEEVerifier, TEEType};
+use futures::future::join_all;
 use futures_util::stream::StreamExt;
 use std::collections::HashMap;
-use std::sync::Arc;
-use tokio::{self, sync::broadcast};
-use verifier::gcp_verifier::GcpVerifier;
+use std::sync::{Arc, RwLock};
+use tokio::{self, sync::broadcast, task::JoinHandle};
+
+sol!(
+    #[allow(missing_docs)]
+    contract VerifiedService {
+        event ResultSubmit(uint256 indexed id, bytes32 resHash, bytes32 reportHash, uint256 timestamp);
+        event RequestSubmit(uint256 indexed id, uint256 timestamp);
+    }
+);
+
+type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn Service>>>>;
 
 pub struct Node {
     verify_con: VerifyCon,
-    inference_con: InferenceCon,
-    // should be HashMap<i32, dyn TeeVerifier>, but cannot 'cause return value of verify
-    verifiers: HashMap<u32, GcpVerifier>,
+    ws_url: String,
+    services: ServiceMap,
 }
 
 impl Node {
-    pub fn new(vc: VerifyCon, ic: InferenceCon) -> Self {
-        let mut verifiers = HashMap::new();
-        let image_reference =
-            "asia-docker.pkg.dev/bionic-mercury-421809/aizel/aizel_inference:0.1.0";
-        let image_digest =
-            "sha256:01070a858de7f4874b3bbf69c0ab42862342b39d5c1b48c7ef55fb84231f8d31";
-        let audience = "https://sts.googleapis.com";
-        let issuer = "https://confidentialcomputing.googleapis.com";
-        let gcp_verifier = GcpVerifier::new(
-            image_reference.to_string(),
-            image_digest.to_string(),
-            audience.to_string(),
-            issuer.to_string(),
-        );
-        verifiers.insert(
-            i32::from(gcp_verifier.get_type().unwrap()) as u32,
-            gcp_verifier,
-        );
-
+    pub fn new(vc: VerifyCon, ws_url: String) -> Self {
         Self {
             verify_con: vc,
-            inference_con: ic,
-            verifiers,
+            ws_url,
+            services: init_services(),
         }
     }
 
@@ -59,85 +56,73 @@ impl Node {
         //        println!("tx receipt: {:?}", receipt)
     }
 
-    fn infer_handler(
-        &self,
-        req_id: U256,
-        tee_type: u32,
-        report: String,
-    ) -> tokio::task::JoinHandle<()> {
+    async fn run_verify_service(self: Arc<Self>, tx: broadcast::Sender<()>) -> Vec<JoinHandle<()>> {
         let ver_con = self.verify_con.clone();
+        let ws = WsConnect::new(self.ws_url.clone());
+        let provider = ProviderBuilder::new().on_ws(ws).await.unwrap();
+        let ser_addrs = ver_con.get_all_service_addr_and_name().await;
+        let mut listen_tsks = Vec::<JoinHandle<()>>::new();
 
-        let verifier_runner = match self.verifiers.get(&tee_type) {
-            Some(&ref runner) => runner.clone(),
-            None => {
-                return tokio::spawn(async {});
-            }
-        };
-
-        tokio::spawn(async move {
-            println!("report is: {}", report.clone());
-            let verify_res = match verifier_runner.verify(report, false).await {
-                Ok(res) => {
-                    println!("no error");
-                    res
-                }
-                Err(e) => {
-                    println!("verify error: {:?}", e);
-                    false
-                }
-            };
-
-            println!("the verify res is: {}", verify_res);
-            ver_con.vote(req_id, verify_res).await
-        })
-    }
-
-    fn run_inference_verify_service(
-        self: Arc<Self>,
-        tx: broadcast::Sender<()>,
-    ) -> tokio::task::JoinHandle<()> {
-        let self2 = self.clone();
-        let infer_con = self.inference_con.clone();
-
-        println!("begin run_inference");
-        tokio::spawn(async move {
-            let mut tasks = Vec::<tokio::task::JoinHandle<()>>::new();
+        for ser in ser_addrs {
+            let self2 = self.clone();
+            let provider_copy = provider.clone();
             let mut rx = tx.subscribe();
-            let sub = infer_con
-                .contract_ws
-                .InferenceCompleted_filter()
-                .from_block(BlockNumberOrTag::Latest)
-                .subscribe()
-                .await
-                .unwrap();
-            let mut stream = sub.into_stream();
+            let service_name = ser.0.clone();
+            let service_addr = ser.1.clone();
+            let handle = tokio::spawn(async move {
+                let mut verify_tasks = Vec::<JoinHandle<()>>::new();
+                let filter = Filter::new()
+                    .address(service_addr)
+                    .from_block(BlockNumberOrTag::Latest);
+                let sub = provider_copy.subscribe_logs(&filter).await.unwrap();
+                let mut stream = sub.into_stream();
 
-            println!("before loop");
-            loop {
-                tokio::select! {
-                    _ = rx.recv() => {
-                        for t in tasks {
-                            _ = t.await;
+                loop {
+                    let self3 = self2.clone();
+                    tokio::select! {
+                        _ = rx.recv() => {
+                            for t in verify_tasks {
+                                _ = t.await;
+                            }
+
+                            break;
+                        },
+                        Some(log) = stream.next() => {
+                            match log.topic0() {
+                                Some(&VerifiedService::ResultSubmit::SIGNATURE_HASH) => {
+                                    let VerifiedService::ResultSubmit {id, resHash, reportHash, timestamp} = log.log_decode().unwrap().inner.data;
+                                    let service_name2 = service_name.clone();
+                                    let ver_con = self3.verify_con.clone();
+                                    let new_verify_task = tokio::spawn(async move {
+                                        let report_hash: [u8; 32] = reportHash.into();
+                                        let report = "test";
+                                        let res = self3.services.read().unwrap().get(&service_name2).unwrap().service_handler(id, report.to_owned());
+
+                                        if res != 2 {
+                                            ver_con.vote(id, res == 1).await
+                                        }
+                                    });
+                                    verify_tasks.push(new_verify_task);
+
+                                },
+                                Some(&VerifiedService::RequestSubmit::SIGNATURE_HASH) => {
+                                    let VerifiedService::RequestSubmit {id, timestamp} = log.log_decode().unwrap().inner.data;
+                                },
+                                _=> (),
+
+                            }
                         }
-
-                        break;
-                    },
-                    Some(log) = stream.next() => {
-                        let log = log.unwrap();
-                        let req_id = log.0.requestId;
-                        let tee_type = log.0.teeType;
-                        let report = log.0.output;
-                        println!("req_id: {}", req_id);
-                        let new_task = self2.infer_handler(req_id, tee_type, report);
-                        tasks.push(new_task);
-
                     }
                 }
-            }
-        })
+            });
+
+            listen_tsks.push(handle);
+        }
+
+        listen_tsks
     }
 
-    fn run_data_sampling_service(&self, tx: broadcast::Sender<()>) -> tokio::task::JoinHandle<()> {
+    fn run_data_sampling_service(&self, tx: broadcast::Sender<()>) -> JoinHandle<()> {
         tokio::spawn(async move {
             println!("this is data sampling service");
             println!("tx: {:?}", tx.subscribe());
@@ -156,14 +141,14 @@ impl Node {
             ));
         }
         let (tx, _) = broadcast::channel::<()>(1);
-        println!("run_inference_verify");
-        let handle1 = self.clone().run_inference_verify_service(tx.clone());
-        let handle2 = self.clone().run_data_sampling_service(tx.clone());
+        let mut handles = self.clone().run_verify_service(tx.clone()).await;
+        handles.push(self.clone().run_data_sampling_service(tx.clone()));
         tokio::signal::ctrl_c()
             .await
             .expect("failed to listen for Ctrl+C signal");
         tx.send(()).expect("failed to send exit signal");
-        _ = tokio::join!(handle1, handle2);
+
+        _ = join_all(handles);
 
         Ok(())
     }

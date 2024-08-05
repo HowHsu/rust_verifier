@@ -7,6 +7,12 @@ use eyre::Result;
 use futures_util::stream::StreamExt;
 use tokio::sync::broadcast;
 
+pub async fn get_provider(ws_url: &str) {
+    let ws = WsConnect::new(ws_url);
+
+    ProviderBuilder::new().on_ws(ws).await.unwrap();
+}
+
 pub async fn listen_event<F>(
     ws: WsConnect,
     contract_addr: Address,

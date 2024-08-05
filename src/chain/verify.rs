@@ -7,6 +7,7 @@ use alloy::{
     },
     signers::local::PrivateKeySigner,
     sol,
+    sol_types::{private, SolType},
     transports::http::Http,
 };
 use reqwest::{Client, Url};
@@ -50,6 +51,25 @@ impl VerifyCon {
             contract: Verify::new(contract_addr.parse().unwrap(), http_provider),
             signer_addr: signer_addr,
         }
+    }
+
+    async fn get_all_services(
+        &self,
+    ) -> private::Vec<<Verify::VerifiedService as SolType>::RustType> {
+        let Verify::getAllServicesReturn { _0 } =
+            self.contract.getAllServices().call().await.unwrap();
+
+        _0
+    }
+
+    pub async fn get_all_service_addr_and_name(&self) -> Vec<(String, Address)> {
+        let res = self.get_all_services().await;
+        let mut ser_addrs: Vec<(String, Address)> = vec![];
+        for ser in res {
+            ser_addrs.push((ser.name, ser.serviceAddr));
+        }
+
+        ser_addrs
     }
 
     pub async fn vote(&self, req_id: U256, res: bool) {
