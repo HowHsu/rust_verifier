@@ -21,6 +21,10 @@ use tokio::{self, sync::broadcast, task::JoinHandle};
 
 type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn VerifiedService>>>>;
 
+fn cal_req_id(index: usize, raw_id: U256) -> U256 {
+    raw_id + (U256::from(index) << 246)
+}
+
 pub struct Node {
     verify_con: VerifyCon,
     ws_url: String,
@@ -46,7 +50,7 @@ impl Node {
         let ser_addrs = ver_con.get_all_service_addr_and_name().await;
         let mut listen_tsks = Vec::<JoinHandle<()>>::new();
 
-        for ser in ser_addrs {
+        for (i, ser) in ser_addrs.iter().enumerate() {
             let self2 = self.clone();
             let provider_copy = provider.clone();
             let mut rx = tx.subscribe();
@@ -61,6 +65,7 @@ impl Node {
                 let sub = provider_copy.subscribe_logs(&filter).await.unwrap();
                 let mut stream = sub.into_stream();
 
+                let service_index = i;
                 loop {
                     let self3 = self2.clone();
                     tokio::select! {
@@ -89,7 +94,7 @@ impl Node {
                                         let res = self3.services.read().unwrap().get(&service_name2).unwrap().service_handler(id, report);
 
                                         if res != 2 {
-                                            ver_con.vote(self3.verifier_id, id, res == 1).await
+                                            ver_con.vote(self3.verifier_id, cal_req_id(service_index, id), res == 1).await
                                         }
                                     });
                                     verify_tasks.push(new_verify_task);
