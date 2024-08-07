@@ -4,6 +4,7 @@ use crate::chain::{
     utils::DATA_NODE_CONTRACT_ADDR,
     verify::VerifyCon,
 };
+use crate::s3::data_node::DataNode;
 use crate::services::{init_services, service::Service as VerifiedService};
 use alloy::{
     primitives::{Address, U256},
@@ -74,13 +75,13 @@ impl Node {
                                     let Service::ResultSubmit {id, resHash, reportHash, timestamp} = log.log_decode().unwrap().inner.data;
                                     let service_nodeid = ServiceCall::new().get_nodeid(service_addr.clone(), id).await;
                                     let data_nodeid = ServiceNodeCall::new().get_data_node_id(service_node_addr.clone(), service_nodeid).await;
-                                    let _data_node_url = ServiceNodeCall::new().get_url(DATA_NODE_CONTRACT_ADDR, data_nodeid).await;
+                                    let data_node_url = ServiceNodeCall::new().get_url(DATA_NODE_CONTRACT_ADDR, data_nodeid).await;
                                     let service_name2 = service_name.clone();
                                     let ver_con = self3.verify_con.clone();
                                     let new_verify_task = tokio::spawn(async move {
                                         let report_hash: [u8; 32] = reportHash.into();
-                                        let report = "test";
-                                        let res = self3.services.read().unwrap().get(&service_name2).unwrap().service_handler(id, report.to_owned());
+                                        let report = DataNode::new(data_node_url.as_str()).get_report(&report_hash).await;
+                                        let res = self3.services.read().unwrap().get(&service_name2).unwrap().service_handler(id, report);
 
                                         if res != 2 {
                                             ver_con.vote(id, res == 1).await

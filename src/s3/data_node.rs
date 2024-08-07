@@ -1,7 +1,7 @@
 use super::client::MinioClient;
 use std::env;
 
-struct DataNode {
+pub struct DataNode {
     c: MinioClient,
 }
 
@@ -17,6 +17,9 @@ impl DataNode {
     }
 
     pub async fn get_report(&self, report_hash: &[u8; 32]) -> String {
-        self.c.download_string("".to_owned(), "".to_owned()).await.unwrap()
+        self.c
+            .download_string("".to_owned(), "".to_owned())
+            .await
+            .unwrap()
     }
 }
