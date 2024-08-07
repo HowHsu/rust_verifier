@@ -44,6 +44,7 @@ impl Node {
     }
 
     async fn run_verify_service(self: Arc<Self>, tx: broadcast::Sender<()>) -> Vec<JoinHandle<()>> {
+        println!("run_verify_service begin");
         let ver_con = self.verify_con.clone();
         let ws = WsConnect::new(self.ws_url.clone());
         let provider = ProviderBuilder::new().on_ws(ws).await.unwrap();
@@ -57,6 +58,12 @@ impl Node {
             let service_name = ser.0.clone();
             let service_addr = ser.1.clone();
             let service_node_addr = ser.2.clone();
+            println!(
+                "service registered: name: {}, addr: {}, node_addr: {}",
+                service_name.clone(),
+                service_addr.clone(),
+                service_node_addr.clone()
+            );
             let handle = tokio::spawn(async move {
                 let mut verify_tasks = Vec::<JoinHandle<()>>::new();
                 let filter = Filter::new()
@@ -80,9 +87,16 @@ impl Node {
                             match log.topic0() {
                                 Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
                                     let Service::ResultSubmit {id, resHash, reportHash, timestamp} = log.log_decode().unwrap().inner.data;
+
+                                    println!("ResultSubmit event: reqId: {}, reportHash: {}, timestamp: {}", id, reportHash, timestamp);
+
                                     let service_nodeid = ServiceCall::new().get_nodeid(service_addr.clone(), id).await;
+
+                                    println!("service_nodeid: {}", service_nodeid);
                                     let data_nodeid = ServiceNodeCall::new().get_data_node_id(service_node_addr.clone(), service_nodeid).await;
+                                    println!("data_nodeid: {}", data_nodeid);
                                     let data_node_url = ServiceNodeCall::new().get_url(env::var("DATA_NODE_CONTRACT_ADDR").unwrap().parse().unwrap(), data_nodeid).await;
+                                    println!("data_node_url: {}", data_node_url);
                                     let service_name2 = service_name.clone();
                                     let ver_con = self3.verify_con.clone();
                                     let new_verify_task = tokio::spawn(async move {
@@ -91,8 +105,10 @@ impl Node {
 
                                         let report = DataNode::new(data_node_url.as_str()).get_report(report_hash_string).await;
 
+                                        println!("report: {}", report);
                                         let res = self3.services.read().unwrap().get(&service_name2).unwrap().service_handler(id, report);
 
+                                        println!("vote res: {}", res);
                                         if res != 2 {
                                             ver_con.vote(self3.verifier_id, cal_req_id(service_index, id), res == 1).await
                                         }
