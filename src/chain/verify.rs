@@ -70,8 +70,8 @@ impl VerifyCon {
         ser_addrs
     }
 
-    pub async fn vote(&self, req_id: U256, res: bool) {
-        let call_builder = self.contract.vote(req_id, res);
+    pub async fn vote(&self, ver_id: U256, req_id: U256, res: bool) {
+        let call_builder = self.contract.vote(ver_id, req_id, res);
         let pending_tx = call_builder.send().await.unwrap();
         let _receipt = pending_tx.get_receipt().await;
     }

@@ -6,6 +6,7 @@ use crate::chain::{
 use crate::s3::data_node::DataNode;
 use crate::services::{init_services, service::Service as VerifiedService};
 use alloy::{
+    primitives::U256,
     providers::{Provider, ProviderBuilder, WsConnect},
     rpc::types::{BlockNumberOrTag, Filter},
     sol_types::SolEvent,
@@ -24,14 +25,17 @@ pub struct Node {
     verify_con: VerifyCon,
     ws_url: String,
     services: ServiceMap,
+    verifier_id: U256,
 }
 
 impl Node {
     pub fn new(vc: VerifyCon, ws_url: String) -> Self {
+        let verifier_id: U256 = env::var("VERIFIER_ID").unwrap().parse().unwrap();
         Self {
             verify_con: vc,
             ws_url,
             services: init_services(),
+            verifier_id,
         }
     }
 
@@ -85,7 +89,7 @@ impl Node {
                                         let res = self3.services.read().unwrap().get(&service_name2).unwrap().service_handler(id, report);
 
                                         if res != 2 {
-                                            ver_con.vote(id, res == 1).await
+                                            ver_con.vote(self3.verifier_id, id, res == 1).await
                                         }
                                     });
                                     verify_tasks.push(new_verify_task);

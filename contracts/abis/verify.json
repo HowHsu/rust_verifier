@@ -52,12 +52,49 @@
 		"type": "event"
 	},
 	{
+		"inputs": [
+			{
+				"components": [
+					{
+						"internalType": "string",
+						"name": "name",
+						"type": "string"
+					},
+					{
+						"internalType": "address",
+						"name": "serviceAddr",
+						"type": "address"
+					},
+					{
+						"internalType": "address",
+						"name": "serviceNodeAddr",
+						"type": "address"
+					}
+				],
+				"internalType": "struct Verifier.VerifiedService",
+				"name": "vs",
+				"type": "tuple"
+			}
+		],
+		"name": "registerService",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "renounceOwnership",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
 		"anonymous": false,
 		"inputs": [
 			{
 				"indexed": false,
 				"internalType": "uint256",
-				"name": "service_count",
+				"name": "serviceIndex",
 				"type": "uint256"
 			},
 			{
@@ -86,6 +123,42 @@
 		],
 		"name": "ServiceRegistered",
 		"type": "event"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "newOwner",
+				"type": "address"
+			}
+		],
+		"name": "transferOwnership",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "uint256",
+				"name": "verId",
+				"type": "uint256"
+			},
+			{
+				"internalType": "uint256",
+				"name": "reqId",
+				"type": "uint256"
+			},
+			{
+				"internalType": "bool",
+				"name": "res",
+				"type": "bool"
+			}
+		],
+		"name": "vote",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
 	},
 	{
 		"inputs": [],
@@ -164,74 +237,6 @@
 			}
 		],
 		"stateMutability": "view",
-		"type": "function"
-	},
-	{
-		"inputs": [
-			{
-				"components": [
-					{
-						"internalType": "string",
-						"name": "name",
-						"type": "string"
-					},
-					{
-						"internalType": "address",
-						"name": "serviceAddr",
-						"type": "address"
-					},
-					{
-						"internalType": "address",
-						"name": "serviceNodeAddr",
-						"type": "address"
-					}
-				],
-				"internalType": "struct Verifier.VerifiedService",
-				"name": "vs",
-				"type": "tuple"
-			}
-		],
-		"name": "registerService",
-		"outputs": [],
-		"stateMutability": "nonpayable",
-		"type": "function"
-	},
-	{
-		"inputs": [],
-		"name": "renounceOwnership",
-		"outputs": [],
-		"stateMutability": "nonpayable",
-		"type": "function"
-	},
-	{
-		"inputs": [
-			{
-				"internalType": "address",
-				"name": "newOwner",
-				"type": "address"
-			}
-		],
-		"name": "transferOwnership",
-		"outputs": [],
-		"stateMutability": "nonpayable",
-		"type": "function"
-	},
-	{
-		"inputs": [
-			{
-				"internalType": "uint256",
-				"name": "reqId",
-				"type": "uint256"
-			},
-			{
-				"internalType": "bool",
-				"name": "res",
-				"type": "bool"
-			}
-		],
-		"name": "vote",
-		"outputs": [],
-		"stateMutability": "nonpayable",
 		"type": "function"
 	}
 ]
