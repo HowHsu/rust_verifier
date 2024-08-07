@@ -1,6 +1,6 @@
 mod chain;
 mod node;
-mod s3_minio;
+mod s3;
 mod services;
 
 use anyhow::Result;
