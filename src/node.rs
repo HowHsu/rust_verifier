@@ -36,22 +36,6 @@ impl Node {
         }
     }
 
-    pub async fn vote_for_inference(&self) {
-        //self.chain.contract.submitInference(U256::from(7_u8), "test".to_owned()).call().await.unwrap();
-        //        let Inference::nextRequestIdReturn { _0 } = self.chain.contract.nextRequestId().call().await.unwrap();
-        //        println!("nextRequestId: {_0}");
-        //        let call_builder = self
-        //            .chain
-        //            .contract
-        //            .stakeVerifiers()
-        //            .value(parse_ether("33").unwrap());
-        //        let Inference::setIdReturn { requestId } = call_builder.call().await.unwrap();
-        //        println!("nextRId: {:?}", requestId);
-        //        let pending_tx = call_builder.send().await.unwrap();
-        //        let receipt = pending_tx.get_receipt().await;
-        //        println!("tx receipt: {:?}", receipt)
-    }
-
     async fn run_verify_service(self: Arc<Self>, tx: broadcast::Sender<()>) -> Vec<JoinHandle<()>> {
         let ver_con = self.verify_con.clone();
         let ws = WsConnect::new(self.ws_url.clone());
