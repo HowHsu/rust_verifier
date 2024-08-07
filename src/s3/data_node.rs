@@ -16,9 +16,9 @@ impl DataNode {
         }
     }
 
-    pub async fn get_report(&self, report_hash: &[u8; 32]) -> String {
+    pub async fn get_report(&self, report_hash: String) -> String {
         self.c
-            .download_string("".to_owned(), "".to_owned())
+            .download_string("inference-report".to_owned(), report_hash)
             .await
             .unwrap()
     }

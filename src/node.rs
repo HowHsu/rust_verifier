@@ -78,7 +78,10 @@ impl Node {
                                     let ver_con = self3.verify_con.clone();
                                     let new_verify_task = tokio::spawn(async move {
                                         let report_hash: [u8; 32] = reportHash.into();
-                                        let report = DataNode::new(data_node_url.as_str()).get_report(&report_hash).await;
+                                        let report_hash_string: String = report_hash.iter().map(|byte| format!("{:02x}", byte)).collect();
+
+                                        let report = DataNode::new(data_node_url.as_str()).get_report(report_hash_string).await;
+
                                         let res = self3.services.read().unwrap().get(&service_name2).unwrap().service_handler(id, report);
 
                                         if res != 2 {
