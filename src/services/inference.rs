@@ -44,7 +44,7 @@ impl Service for Inference {
         self.name.clone()
     }
 
-    fn service_handler(&self, req_id: U256, report: String) -> u32 {
+    fn service_handler(&self, _req_id: U256, report: String) -> u32 {
         let rt = Runtime::new().unwrap();
         let tee_type = 0;
         let verifier_runner = match self.tee_verifiers.get(&tee_type) {
