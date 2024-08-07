@@ -90,16 +90,17 @@ impl Node {
 
                                     println!("ResultSubmit event: reqId: {}, reportHash: {}, timestamp: {}", id, reportHash, timestamp);
 
-                                    let service_nodeid = ServiceCall::new().get_nodeid(service_addr.clone(), id).await;
-
-                                    println!("service_nodeid: {}", service_nodeid);
-                                    let data_nodeid = ServiceNodeCall::new().get_data_node_id(service_node_addr.clone(), service_nodeid).await;
-                                    println!("data_nodeid: {}", data_nodeid);
-                                    let data_node_url = ServiceNodeCall::new().get_url(env::var("DATA_NODE_CONTRACT_ADDR").unwrap().parse().unwrap(), data_nodeid).await;
-                                    println!("data_node_url: {}", data_node_url);
                                     let service_name2 = service_name.clone();
                                     let ver_con = self3.verify_con.clone();
                                     let new_verify_task = tokio::spawn(async move {
+                                        let service_nodeid = ServiceCall::new().get_nodeid(service_addr.clone(), id).await;
+
+                                        println!("service_nodeid: {}", service_nodeid);
+                                        let data_nodeid = ServiceNodeCall::new().get_data_node_id(service_node_addr.clone(), service_nodeid).await;
+                                        println!("data_nodeid: {}", data_nodeid);
+                                        let data_node_url = ServiceNodeCall::new().get_url(env::var("DATA_NODE_CONTRACT_ADDR").unwrap().parse().unwrap(), data_nodeid).await;
+                                        println!("data_node_url: {}", data_node_url);
+
                                         let report_hash: [u8; 32] = reportHash.into();
                                         let report_hash_string: String = report_hash.iter().map(|byte| format!("{:02x}", byte)).collect();
 
