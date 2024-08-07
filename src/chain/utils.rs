@@ -1,11 +1,16 @@
 use alloy::{
     primitives::Address,
-    providers::{Provider, ProviderBuilder, WsConnect},
+    providers::{Provider, ProviderBuilder, RootProvider, WsConnect},
     rpc::types::{BlockNumberOrTag, Filter, Log},
+    transports::http::Http,
 };
 use eyre::Result;
 use futures_util::stream::StreamExt;
+use reqwest::Client;
 use tokio::sync::broadcast;
+
+type HC = Http<Client>;
+pub type FP = RootProvider<HC>;
 
 pub async fn get_provider(ws_url: &str) {
     let ws = WsConnect::new(ws_url);

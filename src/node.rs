@@ -1,11 +1,11 @@
+use crate::chain::service::VerifiedService;
 use crate::chain::verify::VerifyCon;
 use crate::services::{init_services, service::Service};
-use alloy::sol_types::SolEvent;
 use alloy::{
     primitives::{Address, U256},
     providers::{Provider, ProviderBuilder, WsConnect},
     rpc::types::{BlockNumberOrTag, Filter},
-    sol,
+    sol_types::SolEvent,
 };
 use anyhow::anyhow;
 use anyhow::Result;
@@ -14,14 +14,6 @@ use futures_util::stream::StreamExt;
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use tokio::{self, sync::broadcast, task::JoinHandle};
-
-sol!(
-    #[allow(missing_docs)]
-    contract VerifiedService {
-        event ResultSubmit(uint256 indexed id, bytes32 resHash, bytes32 reportHash, uint256 timestamp);
-        event RequestSubmit(uint256 indexed id, uint256 timestamp);
-    }
-);
 
 type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn Service>>>>;
 
