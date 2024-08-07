@@ -11,6 +11,7 @@ use alloy::{
     transports::http::Http,
 };
 use reqwest::{Client, Url};
+use std::env;
 
 sol!(
     #[allow(missing_docs)]
@@ -36,10 +37,7 @@ pub struct VerifyCon {
 
 impl VerifyCon {
     pub fn new(http_url: &str, _ws_url: &str, contract_addr: &str) -> Self {
-        let signer: PrivateKeySigner =
-            "dc9b0465bf27c020013fe3208dfbe48ce5a6b84f988ad89e0fc8fbb341a721c6"
-                .parse()
-                .unwrap();
+        let signer: PrivateKeySigner = env::var("PRIVATE_KEY").unwrap().parse().unwrap();
         let _signer_addr = signer.address();
         let wallet = EthereumWallet::from(signer);
         let http_provider = ProviderBuilder::new()
