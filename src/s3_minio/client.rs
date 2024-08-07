@@ -36,6 +36,23 @@ impl Default for MinioClient {
 }
 
 impl MinioClient {
+    pub fn new(data_node_url: &str) -> Self {
+        let static_provider = StaticProvider::new(
+            env::var("DATA_NODE_USER").unwrap().as_str(),
+            env::var("DATA_NODE_PWD").unwrap().as_str(),
+            None,
+        );
+
+        let client = Client::new(
+            data_node_url.parse::<BaseUrl>().unwrap(),
+            Some(Box::new(static_provider)),
+            None,
+            None,
+        )
+        .unwrap();
+        MinioClient { client }
+    }
+
     pub fn get<'a>() -> &'a Self {
         &MINIO_CLIENT
     }
