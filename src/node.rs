@@ -17,9 +17,15 @@ use futures_util::stream::StreamExt;
 use std::collections::HashMap;
 use std::env;
 use std::sync::{Arc, RwLock};
-use tokio::{self, sync::broadcast, task::JoinHandle};
+use tokio::{
+    self,
+    sync::broadcast,
+    task::JoinHandle,
+    time::{sleep, Duration},
+};
 
 type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn VerifiedService>>>>;
+type ReqMap = Arc<RwLock<HashMap<U256, bool>>>;
 
 fn cal_req_id(index: usize, raw_id: U256) -> U256 {
     raw_id + (U256::from(index) << 246)
@@ -29,6 +35,7 @@ pub struct Node {
     verify_con: VerifyCon,
     ws_url: String,
     services: ServiceMap,
+    reqs: ReqMap,
     verifier_id: U256,
 }
 
@@ -39,6 +46,7 @@ impl Node {
             verify_con: vc,
             ws_url,
             services: init_services(),
+            reqs: Arc::new(RwLock::new(HashMap::new())),
             verifier_id,
         }
     }
@@ -87,6 +95,7 @@ impl Node {
                             match log.topic0() {
                                 Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
                                     let Service::ResultSubmit {id, resHash, reportHash, timestamp} = log.log_decode().unwrap().inner.data;
+                                    self3.reqs.clone().write().unwrap().insert(id, true);
 
                                     println!("ResultSubmit event: reqId: {}, reportHash: {}, timestamp: {}", id, reportHash, timestamp);
 
@@ -119,6 +128,21 @@ impl Node {
                                 },
                                 Some(&Service::RequestSubmit::SIGNATURE_HASH) => {
                                     let Service::RequestSubmit {id, timestamp} = log.log_decode().unwrap().inner.data;
+                                    let ver_con = self3.clone().verify_con.clone();
+                                    let req_id = cal_req_id(service_index, id);
+                                    let serviced = *self3.reqs.read().unwrap().get(&req_id).unwrap();
+                                    if serviced {
+                                        break;
+                                    }
+                                    let new_verify_task = tokio::spawn(async move {
+                                        let service_timeout = env::var("SERVICE_TIMEOUT").unwrap().parse::<u64>().unwrap();
+                                        sleep(Duration::from_secs(service_timeout)).await;
+                                        let serviced = *self3.reqs.read().unwrap().get(&req_id).unwrap();
+                                        if !serviced {
+                                            ver_con.vote(self3.verifier_id, req_id, false).await;
+                                        }
+                                    });
+                                    verify_tasks.push(new_verify_task);
                                 },
                                 _=> (),
 
