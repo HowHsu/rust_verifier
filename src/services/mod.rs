@@ -4,7 +4,8 @@ pub mod service;
 use inference::Inference;
 use service::Service;
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
+use tokio::sync::RwLock;
 
 type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn Service>>>>;
 pub fn init_services() -> ServiceMap {

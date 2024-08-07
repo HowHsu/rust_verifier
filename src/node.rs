@@ -16,10 +16,10 @@ use futures::future::join_all;
 use futures_util::stream::StreamExt;
 use std::collections::HashMap;
 use std::env;
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 use tokio::{
     self,
-    sync::broadcast,
+    sync::{broadcast, RwLock},
     task::JoinHandle,
     time::{sleep, Duration},
 };
@@ -95,7 +95,7 @@ impl Node {
                             match log.topic0() {
                                 Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
                                     let Service::ResultSubmit {id, resHash, reportHash, timestamp} = log.log_decode().unwrap().inner.data;
-                                    self3.reqs.clone().write().unwrap().insert(id, true);
+                                    self3.reqs.clone().write().await.insert(id, true);
 
                                     println!("ResultSubmit event: reqId: {}, reportHash: {}, timestamp: {}", id, reportHash, timestamp);
 
@@ -116,7 +116,7 @@ impl Node {
                                         let report = DataNode::new(data_node_url.as_str()).get_report(report_hash_string).await;
 
                                         println!("report: {}", report);
-                                        let res = self3.services.read().unwrap().get(&service_name2).unwrap().service_handler(id, report);
+                                        let res = self3.services.read().await.get(&service_name2).unwrap().service_handler(id, report);
 
                                         println!("vote res: {}", res);
                                         if res != 2 {
@@ -130,14 +130,14 @@ impl Node {
                                     let Service::RequestSubmit {id, timestamp} = log.log_decode().unwrap().inner.data;
                                     let ver_con = self3.clone().verify_con.clone();
                                     let req_id = cal_req_id(service_index, id);
-                                    let serviced = *self3.reqs.read().unwrap().get(&req_id).unwrap();
+                                    let serviced = *self3.reqs.read().await.get(&req_id).unwrap();
                                     if serviced {
                                         break;
                                     }
                                     let new_verify_task = tokio::spawn(async move {
                                         let service_timeout = env::var("SERVICE_TIMEOUT").unwrap().parse::<u64>().unwrap();
                                         sleep(Duration::from_secs(service_timeout)).await;
-                                        let serviced = *self3.reqs.read().unwrap().get(&req_id).unwrap();
+                                        let serviced = *self3.reqs.read().await.get(&req_id).unwrap();
                                         if !serviced {
                                             ver_con.vote(self3.verifier_id, req_id, false).await;
                                         }
