@@ -1,6 +1,10 @@
-use crate::chain::service::VerifiedService;
-use crate::chain::verify::VerifyCon;
-use crate::services::{init_services, service::Service};
+use crate::chain::{
+    node::ServiceNodeCall,
+    service::{Service, ServiceCall},
+    utils::DATA_NODE_CONTRACT_ADDR,
+    verify::VerifyCon,
+};
+use crate::services::{init_services, service::Service as VerifiedService};
 use alloy::{
     primitives::{Address, U256},
     providers::{Provider, ProviderBuilder, WsConnect},
@@ -15,7 +19,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use tokio::{self, sync::broadcast, task::JoinHandle};
 
-type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn Service>>>>;
+type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn VerifiedService>>>>;
 
 pub struct Node {
     verify_con: VerifyCon,
@@ -61,6 +65,7 @@ impl Node {
             let mut rx = tx.subscribe();
             let service_name = ser.0.clone();
             let service_addr = ser.1.clone();
+            let service_node_addr = ser.2.clone();
             let handle = tokio::spawn(async move {
                 let mut verify_tasks = Vec::<JoinHandle<()>>::new();
                 let filter = Filter::new()
@@ -81,8 +86,11 @@ impl Node {
                         },
                         Some(log) = stream.next() => {
                             match log.topic0() {
-                                Some(&VerifiedService::ResultSubmit::SIGNATURE_HASH) => {
-                                    let VerifiedService::ResultSubmit {id, resHash, reportHash, timestamp} = log.log_decode().unwrap().inner.data;
+                                Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
+                                    let Service::ResultSubmit {id, resHash, reportHash, timestamp} = log.log_decode().unwrap().inner.data;
+                                    let service_nodeid = ServiceCall::new().get_nodeid(service_addr.clone(), id).await;
+                                    let data_nodeid = ServiceNodeCall::new().get_data_node_id(service_node_addr.clone(), service_nodeid).await;
+                                    let _data_node_url = ServiceNodeCall::new().get_url(DATA_NODE_CONTRACT_ADDR, data_nodeid).await;
                                     let service_name2 = service_name.clone();
                                     let ver_con = self3.verify_con.clone();
                                     let new_verify_task = tokio::spawn(async move {
@@ -97,8 +105,8 @@ impl Node {
                                     verify_tasks.push(new_verify_task);
 
                                 },
-                                Some(&VerifiedService::RequestSubmit::SIGNATURE_HASH) => {
-                                    let VerifiedService::RequestSubmit {id, timestamp} = log.log_decode().unwrap().inner.data;
+                                Some(&Service::RequestSubmit::SIGNATURE_HASH) => {
+                                    let Service::RequestSubmit {id, timestamp} = log.log_decode().unwrap().inner.data;
                                 },
                                 _=> (),
 

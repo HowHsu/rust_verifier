@@ -62,11 +62,11 @@ impl VerifyCon {
         _0
     }
 
-    pub async fn get_all_service_addr_and_name(&self) -> Vec<(String, Address)> {
+    pub async fn get_all_service_addr_and_name(&self) -> Vec<(String, Address, Address)> {
         let res = self.get_all_services().await;
-        let mut ser_addrs: Vec<(String, Address)> = vec![];
+        let mut ser_addrs: Vec<(String, Address, Address)> = vec![];
         for ser in res {
-            ser_addrs.push((ser.name, ser.serviceAddr));
+            ser_addrs.push((ser.name, ser.serviceAddr, ser.serviceNodeAddr));
         }
 
         ser_addrs
