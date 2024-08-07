@@ -1,6 +1,6 @@
 use alloy::{
     network::{Ethereum, EthereumWallet},
-    primitives::{utils::parse_ether, Address, U256},
+    primitives::{Address, U256},
     providers::{
         fillers::{ChainIdFiller, FillProvider, GasFiller, JoinFill, NonceFiller, WalletFiller},
         Identity, ProviderBuilder, RootProvider,
@@ -31,7 +31,7 @@ type VerifyContract = VerifyInstance<HC, FP>;
 #[derive(Clone)]
 pub struct VerifyCon {
     contract: VerifyContract,
-    signer_addr: Address,
+    _signer_addr: Address,
 }
 
 impl VerifyCon {
@@ -40,7 +40,7 @@ impl VerifyCon {
             "dc9b0465bf27c020013fe3208dfbe48ce5a6b84f988ad89e0fc8fbb341a721c6"
                 .parse()
                 .unwrap();
-        let signer_addr = signer.address();
+        let _signer_addr = signer.address();
         let wallet = EthereumWallet::from(signer);
         let http_provider = ProviderBuilder::new()
             .with_recommended_fillers()
@@ -49,7 +49,7 @@ impl VerifyCon {
 
         Self {
             contract: Verify::new(contract_addr.parse().unwrap(), http_provider),
-            signer_addr: signer_addr,
+            _signer_addr,
         }
     }
 

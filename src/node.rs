@@ -7,13 +7,11 @@ use crate::chain::{
 use crate::s3::data_node::DataNode;
 use crate::services::{init_services, service::Service as VerifiedService};
 use alloy::{
-    primitives::{Address, U256},
     providers::{Provider, ProviderBuilder, WsConnect},
     rpc::types::{BlockNumberOrTag, Filter},
     sol_types::SolEvent,
 };
-use anyhow::anyhow;
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use futures::future::join_all;
 use futures_util::stream::StreamExt;
 use std::collections::HashMap;
