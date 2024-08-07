@@ -10,8 +10,8 @@ sol!(
     #[allow(missing_docs)]
     #[sol(rpc)]
     contract ServiceNode {
-        function getUrl(uint256 nodeId) external returns (string);
-        function getDataNodeId(uint256 nodeId) external returns (uint256);
+        function getUrl(uint256 nodeId) public view returns (string);
+        function getDataNodeId(uint256 nodeId) public view returns (uint256);
     }
 );
 

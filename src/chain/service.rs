@@ -13,7 +13,7 @@ sol!(
         event ResultSubmit(uint256 indexed id, bytes32 resHash, bytes32 reportHash, uint256 timestamp);
         event RequestSubmit(uint256 indexed id, uint256 timestamp);
 
-        function getNodeIdByReqId(uint256 reqId) external returns (uint256);
+        function getNodeIdByReqId(uint256 reqId) public view returns (uint256);
     }
 );
 
