@@ -1,60 +1,28 @@
 use anyhow::{Error, Result};
-use lazy_static::lazy_static;
 use minio::s3::{
     args::{BucketExistsArgs, ObjectConditionalReadArgs},
     client::Client,
     creds::StaticProvider,
     http::BaseUrl,
 };
-use std::env;
-
-lazy_static! {
-    static ref MINIO_CLIENT: MinioClient = MinioClient::default();
-}
 
 #[derive(Debug)]
 pub struct MinioClient {
     pub client: Client,
 }
 
-impl Default for MinioClient {
-    fn default() -> Self {
-        let base_url = env::var("DATA_NODE_URL")
-            .unwrap()
-            .parse::<BaseUrl>()
-            .unwrap();
-
-        let static_provider = StaticProvider::new(
-            env::var("DATA_NODE_USER").unwrap().as_str(),
-            env::var("DATA_NODE_PWD").unwrap().as_str(),
-            None,
-        );
-
-        let client = Client::new(base_url, Some(Box::new(static_provider)), None, None).unwrap();
-        MinioClient { client }
-    }
-}
-
 impl MinioClient {
-    pub fn new(data_node_url: &str) -> Self {
-        let static_provider = StaticProvider::new(
-            env::var("DATA_NODE_USER").unwrap().as_str(),
-            env::var("DATA_NODE_PWD").unwrap().as_str(),
-            None,
-        );
+    pub fn new(server_url: &str, server_user: &str, server_pwd: &str) -> Self {
+        let static_provider = StaticProvider::new(server_user, server_pwd, None);
 
         let client = Client::new(
-            data_node_url.parse::<BaseUrl>().unwrap(),
+            server_url.parse::<BaseUrl>().unwrap(),
             Some(Box::new(static_provider)),
             None,
             None,
         )
         .unwrap();
         MinioClient { client }
-    }
-
-    pub fn get<'a>() -> &'a Self {
-        &MINIO_CLIENT
     }
 
     pub async fn download_string(
