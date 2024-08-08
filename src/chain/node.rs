@@ -57,12 +57,13 @@ impl ServiceNodeCall {
         name: String,
         bio: String,
         url: String,
+        value: U256,
     ) -> U256 {
         let service_node = ServiceNode::new(con_addr, self.sp.clone());
+        let call_builder = service_node.register(name, bio, url).value(value);
+        let pending_tx = call_builder.send().await.unwrap();
+        let _receipt = pending_tx.get_receipt().await;
 
-        let ServiceNode::registerReturn { id } =
-            service_node.register(name, bio, url).call().await.unwrap();
-
-        id
+        U256::ZERO
     }
 }

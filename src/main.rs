@@ -3,9 +3,9 @@ mod node;
 mod s3;
 mod services;
 
+use alloy::primitives::U256;
 use anyhow::{anyhow, Result};
-use chain::utils;
-use chain::{node::ServiceNodeCall, service::ServiceCall, verify::VerifyCon};
+use chain::{node::ServiceNodeCall, service::ServiceCall, utils, verify::VerifyCon};
 use node::Node;
 use std::env;
 use std::sync::Arc;
@@ -21,6 +21,8 @@ async fn main() -> Result<()> {
     let name = env::var("VERIFIER_NAME").unwrap();
     let bio = env::var("VERIFIER_BIO").unwrap();
     let url = env::var("VERIFIER_URL").unwrap();
+    let staking_amount_str = env::var("VERIFIER_STAKING_AMOUNT").unwrap();
+    let staking_amount = U256::from(staking_amount_str.parse::<u128>().unwrap());
 
     let fp = utils::create_http_provider(seckey.clone(), chain_http_api_end.as_str());
     let wp = utils::create_ws_provider(chain_ws_api_end).await;
@@ -35,6 +37,7 @@ async fn main() -> Result<()> {
             name,
             bio,
             url,
+            staking_amount,
         )
         .await
     } else {

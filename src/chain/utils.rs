@@ -70,8 +70,15 @@ pub async fn register_verifier_node(
     name: String,
     bio: String,
     url: String,
+    value: U256,
 ) -> U256 {
     service_node_call
-        .register(ver_node_contract_addr.parse().unwrap(), name, bio, url)
+        .register(
+            ver_node_contract_addr.parse().unwrap(),
+            name,
+            bio,
+            url,
+            value,
+        )
         .await
 }
