@@ -131,18 +131,17 @@ impl Node {
                                     let ver_con = self3.clone().verify_con.clone();
                                     let req_id = cal_req_id(service_index, id);
                                     let serviced = *self3.reqs.read().await.get(&req_id).unwrap();
-                                    if serviced {
-                                        break;
+                                    if !serviced {
+                                        let new_verify_task = tokio::spawn(async move {
+                                            let service_timeout = env::var("SERVICE_TIMEOUT").unwrap().parse::<u64>().unwrap();
+                                            sleep(Duration::from_secs(service_timeout)).await;
+                                            let serviced = *self3.reqs.read().await.get(&req_id).unwrap();
+                                            if !serviced {
+                                                ver_con.vote(self3.verifier_id, req_id, false).await;
+                                            }
+                                        });
+                                        verify_tasks.push(new_verify_task);
                                     }
-                                    let new_verify_task = tokio::spawn(async move {
-                                        let service_timeout = env::var("SERVICE_TIMEOUT").unwrap().parse::<u64>().unwrap();
-                                        sleep(Duration::from_secs(service_timeout)).await;
-                                        let serviced = *self3.reqs.read().await.get(&req_id).unwrap();
-                                        if !serviced {
-                                            ver_con.vote(self3.verifier_id, req_id, false).await;
-                                        }
-                                    });
-                                    verify_tasks.push(new_verify_task);
                                 },
                                 _=> (),
 
