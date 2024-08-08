@@ -112,6 +112,7 @@ impl Node {
 
                                         let report_hash: [u8; 32] = reportHash.into();
                                         let report_hash_string: String = report_hash.iter().map(|byte| format!("{:02x}", byte)).collect();
+                                        println!("report_hash_string: {}", report_hash_string);
 
                                         let report = DataNode::new(data_node_url.as_str()).get_report(report_hash_string).await;
 
