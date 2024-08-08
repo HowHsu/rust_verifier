@@ -9,20 +9,17 @@ use node::Node;
 use std::env;
 use std::sync::Arc;
 
-static CHAIN_WS_API_END: &str = "wss://sepolia.infura.io/ws/v3/250605a02ea74576bb2ab22f863a0ff8";
-static CHAIN_HTTP_API_END: &str = "https://sepolia.infura.io/v3/250605a02ea74576bb2ab22f863a0ff8";
-//static CHAIN_WS_API_END: &str = "ws://34.124.144.235:9944";
-//static CHAIN_HTTP_API_END: &str = "http://34.124.144.235:9944";
-
 #[tokio::main]
 async fn main() -> Result<()> {
+    let chain_http_api_end = env::var("CHAIN_HTTP_API_END").unwrap();
+    let chain_ws_api_end = env::var("CHAIN_WS_API_END").unwrap();
     let verify_contract_addr = env::var("VERIFY_CONTRACT_ADDR").unwrap();
     let verify_con = VerifyCon::new(
-        CHAIN_HTTP_API_END,
-        CHAIN_WS_API_END,
+        chain_http_api_end.as_str(),
+        chain_ws_api_end.as_str(),
         verify_contract_addr.as_str(),
     );
-    let verifier_node = Arc::new(Node::new(verify_con, CHAIN_WS_API_END.to_owned()));
+    let verifier_node = Arc::new(Node::new(verify_con, chain_ws_api_end));
 
     _ = verifier_node.run().await?;
 
