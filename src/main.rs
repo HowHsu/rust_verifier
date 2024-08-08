@@ -3,15 +3,12 @@ mod node;
 mod s3;
 mod services;
 
-use crate::chain::node::ServiceNodeCall;
-use alloy::{primitives::U256, signers::local::PrivateKeySigner};
 use anyhow::{anyhow, Result};
-use chain::verify::VerifyCon;
+use chain::utils;
+use chain::{node::ServiceNodeCall, service::ServiceCall, verify::VerifyCon};
 use node::Node;
 use std::env;
 use std::sync::Arc;
-
-async fn register_verifier_node() {}
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -21,32 +18,36 @@ async fn main() -> Result<()> {
     let verifier_node_contract_addr = env::var("VERIFIER_NODE_CONTRACT_ADDR").unwrap();
     let seckey = env::var("PRIVATE_KEY").unwrap();
     let ver_id_str = env::var("VERIFIER_ID").unwrap();
-    if ver_id_str == "".to_owned() {
-        register_verifier_node();
+
+    let fp = utils::create_http_provider(seckey.clone(), chain_http_api_end.as_str());
+    let wp = utils::create_ws_provider(chain_ws_api_end).await;
+    let service_call = ServiceCall::new(fp.clone());
+    let service_node_call = ServiceNodeCall::new(fp.clone());
+    let verify_con = VerifyCon::new(verify_contract_addr.as_str(), fp);
+
+    let ver_id = if ver_id_str == "".to_owned() {
+        utils::register_verifier_node().await
     } else {
-        let verifier_id = U256::from(ver_id_str.parse::<u128>().unwrap());
-        let signer: PrivateKeySigner = seckey.parse().unwrap();
-        let owner_addr = signer.address();
-        let addr_valid = ServiceNodeCall::new()
-            .is_nodeid_valid(
-                verifier_node_contract_addr.parse().unwrap(),
-                verifier_id,
-                owner_addr,
-            )
-            .await;
-
-        if !addr_valid {
-            println!("invalid verifier id");
-            return Err(anyhow!("invalid verifier id"));
+        let (valid, w_ver_id) = utils::verify_verifier_id(
+            ver_id_str,
+            seckey,
+            service_node_call.clone(),
+            verifier_node_contract_addr,
+        )
+        .await;
+        if !valid {
+            return Err(anyhow!("verifier node id not valid"));
         }
-    }
+        w_ver_id.unwrap()
+    };
 
-    let verify_con = VerifyCon::new(
-        chain_http_api_end.as_str(),
-        chain_ws_api_end.as_str(),
-        verify_contract_addr.as_str(),
-    );
-    let verifier_node = Arc::new(Node::new(verify_con, chain_ws_api_end));
+    let verifier_node = Arc::new(Node::new(
+        ver_id,
+        verify_con,
+        service_call,
+        service_node_call,
+        wp,
+    ));
 
     _ = verifier_node.run().await?;
 

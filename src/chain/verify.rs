@@ -1,17 +1,9 @@
+use super::utils::{FP, HC};
 use alloy::{
-    network::{Ethereum, EthereumWallet},
     primitives::{Address, U256},
-    providers::{
-        fillers::{ChainIdFiller, FillProvider, GasFiller, JoinFill, NonceFiller, WalletFiller},
-        Identity, ProviderBuilder, RootProvider,
-    },
-    signers::local::PrivateKeySigner,
     sol,
     sol_types::{private, SolType},
-    transports::http::Http,
 };
-use reqwest::{Client, Url};
-use std::env;
 
 sol!(
     #[allow(missing_docs)]
@@ -21,33 +13,17 @@ sol!(
 );
 
 use crate::chain::verify::Verify::VerifyInstance;
-type HC = Http<Client>;
-type JF1 = JoinFill<Identity, GasFiller>;
-type JF2 = JoinFill<JF1, NonceFiller>;
-type JF3 = JoinFill<JF2, ChainIdFiller>;
-type JF4 = JoinFill<JF3, WalletFiller<EthereumWallet>>;
-type FP = FillProvider<JF4, RootProvider<HC>, HC, Ethereum>;
 type VerifyContract = VerifyInstance<HC, FP>;
 
 #[derive(Clone)]
 pub struct VerifyCon {
     contract: VerifyContract,
-    _signer_addr: Address,
 }
 
 impl VerifyCon {
-    pub fn new(http_url: &str, _ws_url: &str, contract_addr: &str) -> Self {
-        let signer: PrivateKeySigner = env::var("PRIVATE_KEY").unwrap().parse().unwrap();
-        let _signer_addr = signer.address();
-        let wallet = EthereumWallet::from(signer);
-        let http_provider = ProviderBuilder::new()
-            .with_recommended_fillers()
-            .wallet(wallet)
-            .on_http(Url::parse(http_url).unwrap());
-
+    pub fn new(contract_addr: &str, http_provider: FP) -> Self {
         Self {
             contract: Verify::new(contract_addr.parse().unwrap(), http_provider),
-            _signer_addr,
         }
     }
 

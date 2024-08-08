@@ -1,10 +1,8 @@
-use super::utils::{CHAIN_HTTP_API_END, FP};
+use super::utils::FP;
 use alloy::{
     primitives::{Address, U256},
-    providers::ProviderBuilder,
     sol,
 };
-use reqwest::Url;
 
 sol!(
     #[allow(missing_docs)]
@@ -22,9 +20,7 @@ pub struct ServiceNodeCall {
 }
 
 impl ServiceNodeCall {
-    pub fn new() -> Self {
-        let http_provider = ProviderBuilder::new().on_http(Url::parse(CHAIN_HTTP_API_END).unwrap());
-
+    pub fn new(http_provider: FP) -> Self {
         Self { sp: http_provider }
     }
 

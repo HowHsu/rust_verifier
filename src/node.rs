@@ -1,13 +1,14 @@
 use crate::chain::{
     node::ServiceNodeCall,
     service::{Service, ServiceCall},
+    utils::WP,
     verify::VerifyCon,
 };
 use crate::s3::data_node::DataNode;
 use crate::services::{init_services, service::Service as VerifiedService};
 use alloy::{
     primitives::U256,
-    providers::{Provider, ProviderBuilder, WsConnect},
+    providers::Provider,
     rpc::types::{BlockNumberOrTag, Filter},
     sol_types::SolEvent,
 };
@@ -32,30 +33,38 @@ fn cal_req_id(index: usize, raw_id: U256) -> U256 {
 }
 
 pub struct Node {
+    verifier_id: U256,
+    service_call: ServiceCall,
+    service_node_call: ServiceNodeCall,
     verify_con: VerifyCon,
-    ws_url: String,
+    ws_provider: WP,
     services: ServiceMap,
     reqs: ReqMap,
-    verifier_id: U256,
 }
 
 impl Node {
-    pub fn new(vc: VerifyCon, ws_url: String) -> Self {
-        let verifier_id: U256 = env::var("VERIFIER_ID").unwrap().parse().unwrap();
+    pub fn new(
+        verifier_id: U256,
+        verify_con: VerifyCon,
+        service_call: ServiceCall,
+        service_node_call: ServiceNodeCall,
+        ws_provider: WP,
+    ) -> Self {
         Self {
-            verify_con: vc,
-            ws_url,
+            verifier_id,
+            verify_con,
+            service_call,
+            service_node_call,
+            ws_provider,
             services: init_services(),
             reqs: Arc::new(RwLock::new(HashMap::new())),
-            verifier_id,
         }
     }
 
     async fn run_verify_service(self: Arc<Self>, tx: broadcast::Sender<()>) -> Vec<JoinHandle<()>> {
         println!("run_verify_service begin");
         let ver_con = self.verify_con.clone();
-        let ws = WsConnect::new(self.ws_url.clone());
-        let provider = ProviderBuilder::new().on_ws(ws).await.unwrap();
+        let provider = &self.ws_provider;
         let ser_addrs = ver_con.get_all_service_addr_and_name().await;
         let mut listen_tsks = Vec::<JoinHandle<()>>::new();
 
@@ -102,12 +111,12 @@ impl Node {
                                     let service_name2 = service_name.clone();
                                     let ver_con = self3.verify_con.clone();
                                     let new_verify_task = tokio::spawn(async move {
-                                        let service_nodeid = ServiceCall::new().get_nodeid(service_addr.clone(), id).await;
+                                        let service_nodeid = self3.service_call.get_nodeid(service_addr.clone(), id).await;
 
                                         println!("service_nodeid: {}", service_nodeid);
-                                        let data_nodeid = ServiceNodeCall::new().get_data_node_id(service_node_addr.clone(), service_nodeid).await;
+                                        let data_nodeid = self3.service_node_call.get_data_node_id(service_node_addr.clone(), service_nodeid).await;
                                         println!("data_nodeid: {}", data_nodeid);
-                                        let data_node_url = ServiceNodeCall::new().get_url(env::var("DATA_NODE_CONTRACT_ADDR").unwrap().parse().unwrap(), data_nodeid).await;
+                                        let data_node_url = self3.service_node_call.get_url(env::var("DATA_NODE_CONTRACT_ADDR").unwrap().parse().unwrap(), data_nodeid).await;
                                         println!("data_node_url: {}", data_node_url);
 
                                         let report_hash: [u8; 32] = reportHash.into();
