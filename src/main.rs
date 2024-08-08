@@ -18,6 +18,9 @@ async fn main() -> Result<()> {
     let verifier_node_contract_addr = env::var("VERIFIER_NODE_CONTRACT_ADDR").unwrap();
     let seckey = env::var("PRIVATE_KEY").unwrap();
     let ver_id_str = env::var("VERIFIER_ID").unwrap();
+    let name = env::var("VERIFIER_NAME").unwrap();
+    let bio = env::var("VERIFIER_BIO").unwrap();
+    let url = env::var("VERIFIER_URL").unwrap();
 
     let fp = utils::create_http_provider(seckey.clone(), chain_http_api_end.as_str());
     let wp = utils::create_ws_provider(chain_ws_api_end).await;
@@ -26,7 +29,14 @@ async fn main() -> Result<()> {
     let verify_con = VerifyCon::new(verify_contract_addr.as_str(), fp);
 
     let ver_id = if ver_id_str == "".to_owned() {
-        utils::register_verifier_node().await
+        utils::register_verifier_node(
+            service_node_call.clone(),
+            verifier_node_contract_addr,
+            name,
+            bio,
+            url,
+        )
+        .await
     } else {
         let (valid, w_ver_id) = utils::verify_verifier_id(
             ver_id_str,

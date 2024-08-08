@@ -64,6 +64,14 @@ pub async fn verify_verifier_id(
     }
 }
 
-pub async fn register_verifier_node() -> U256 {
-    U256::ZERO
+pub async fn register_verifier_node(
+    service_node_call: ServiceNodeCall,
+    ver_node_contract_addr: String,
+    name: String,
+    bio: String,
+    url: String,
+) -> U256 {
+    service_node_call
+        .register(ver_node_contract_addr.parse().unwrap(), name, bio, url)
+        .await
 }

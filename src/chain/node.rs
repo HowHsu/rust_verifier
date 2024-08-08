@@ -11,6 +11,7 @@ sol!(
         function getUrl(uint256 nodeId) public view returns (string memory);
         function getDataNodeId(uint256 nodeId) public view returns (uint256);
         function getOwner(uint256 nodeId) public view returns (address);
+        function register(string memory name, string memory bio, string memory url) external payable returns (uint256 id);
     }
 );
 
@@ -48,5 +49,20 @@ impl ServiceNodeCall {
             service_node.getOwner(nodeid).call().await.unwrap();
 
         _0 == owner
+    }
+
+    pub async fn register(
+        &self,
+        con_addr: Address,
+        name: String,
+        bio: String,
+        url: String,
+    ) -> U256 {
+        let service_node = ServiceNode::new(con_addr, self.sp.clone());
+
+        let ServiceNode::registerReturn { id } =
+            service_node.register(name, bio, url).call().await.unwrap();
+
+        id
     }
 }
