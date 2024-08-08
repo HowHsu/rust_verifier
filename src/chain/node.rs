@@ -10,8 +10,9 @@ sol!(
     #[allow(missing_docs)]
     #[sol(rpc)]
     contract ServiceNode {
-        function getUrl(uint256 nodeId) public view returns (string);
+        function getUrl(uint256 nodeId) public view returns (string memory);
         function getDataNodeId(uint256 nodeId) public view returns (uint256);
+        function getOwner(uint256 nodeId) public view returns (address);
     }
 );
 
@@ -42,5 +43,14 @@ impl ServiceNodeCall {
             service_node.getDataNodeId(node_id).call().await.unwrap();
 
         _0
+    }
+
+    pub async fn is_nodeid_valid(&self, con_addr: Address, nodeid: U256, owner: Address) -> bool {
+        let service_node = ServiceNode::new(con_addr, self.sp.clone());
+
+        let ServiceNode::getOwnerReturn { _0 } =
+            service_node.getOwner(nodeid).call().await.unwrap();
+
+        _0 == owner
     }
 }
