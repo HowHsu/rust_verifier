@@ -14,6 +14,8 @@ use std::sync::Arc;
 async fn main() -> Result<()> {
     let chain_http_api_end = env::var("CHAIN_HTTP_API_END").unwrap();
     let chain_ws_api_end = env::var("CHAIN_WS_API_END").unwrap();
+    let service_timeout_str = env::var("SERVICE_TIMEOUT").unwrap();
+    let service_timeout = service_timeout_str.parse::<u64>().unwrap();
     let verify_contract_addr = env::var("VERIFY_CONTRACT_ADDR").unwrap();
     let verifier_node_contract_addr = env::var("VERIFIER_NODE_CONTRACT_ADDR").unwrap();
     let seckey = env::var("PRIVATE_KEY").unwrap();
@@ -60,6 +62,7 @@ async fn main() -> Result<()> {
         service_call,
         service_node_call,
         wp,
+        service_timeout,
     ));
 
     _ = verifier_node.run().await?;

@@ -40,6 +40,7 @@ pub struct Node {
     ws_provider: WP,
     services: ServiceMap,
     reqs: ReqMap,
+    service_timeout: u64,
 }
 
 impl Node {
@@ -49,6 +50,7 @@ impl Node {
         service_call: ServiceCall,
         service_node_call: ServiceNodeCall,
         ws_provider: WP,
+        service_timeout: u64,
     ) -> Self {
         Self {
             verifier_id,
@@ -58,6 +60,7 @@ impl Node {
             ws_provider,
             services: init_services(),
             reqs: Arc::new(RwLock::new(HashMap::new())),
+            service_timeout,
         }
     }
 
@@ -138,12 +141,12 @@ impl Node {
                                 },
                                 Some(&Service::RequestSubmit::SIGNATURE_HASH) => {
                                     let Service::RequestSubmit {id, timestamp} = log.log_decode().unwrap().inner.data;
-                                    let ver_con = self3.clone().verify_con.clone();
+                                    let ver_con = self3.verify_con.clone();
                                     let req_id = cal_req_id(service_index, id);
                                     let serviced = *self3.reqs.read().await.get(&req_id).unwrap();
                                     if !serviced {
                                         let new_verify_task = tokio::spawn(async move {
-                                            let service_timeout = env::var("SERVICE_TIMEOUT").unwrap().parse::<u64>().unwrap();
+                                            let service_timeout = self3.service_timeout;
                                             sleep(Duration::from_secs(service_timeout)).await;
                                             let serviced = *self3.reqs.read().await.get(&req_id).unwrap();
                                             if !serviced {
