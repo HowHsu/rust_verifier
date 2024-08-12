@@ -3,6 +3,7 @@ use alloy::{
     primitives::{Address, U256},
     sol,
 };
+use anyhow::{anyhow, Result};
 
 sol!(
     #[allow(missing_docs)]
@@ -58,12 +59,14 @@ impl ServiceNodeCall {
         bio: String,
         url: String,
         value: U256,
-    ) -> U256 {
+    ) -> Result<U256> {
         let service_node = ServiceNode::new(con_addr, self.sp.clone());
         let call_builder = service_node.register(name, bio, url).value(value);
         let pending_tx = call_builder.send().await.unwrap();
-        let _receipt = pending_tx.get_receipt().await;
-
-        U256::ZERO
+        let _receipt = pending_tx.get_receipt().await.unwrap();
+        match _receipt.status() {
+            true => Ok(U256::ZERO),
+            false => Err(anyhow!("transaction error")),
+        }
     }
 }

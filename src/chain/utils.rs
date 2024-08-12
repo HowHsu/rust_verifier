@@ -10,6 +10,7 @@ use alloy::{
     signers::local::PrivateKeySigner,
     transports::http::Http,
 };
+use anyhow::Result;
 use reqwest::{Client, Url};
 
 type JF1 = JoinFill<Identity, GasFiller>;
@@ -71,7 +72,7 @@ pub async fn register_verifier_node(
     bio: String,
     url: String,
     value: U256,
-) -> U256 {
+) -> Result<U256> {
     service_node_call
         .register(
             ver_node_contract_addr.parse().unwrap(),

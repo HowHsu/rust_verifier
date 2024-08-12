@@ -52,7 +52,7 @@ async fn main() {
 
     let ver_id = if ver_id_str == "".to_owned() {
         info!("verifier id is not provided, start registering this node!");
-        utils::register_verifier_node(
+        match utils::register_verifier_node(
             service_node_call.clone(),
             verifier_node_contract_addr,
             name,
@@ -61,6 +61,13 @@ async fn main() {
             staking_amount,
         )
         .await
+        {
+            Ok(id) => id,
+            Err(e) => {
+                error!("register verifier node error: {}", e);
+                return;
+            }
+        }
     } else {
         info!("verifier id is provided, start verifying it!");
         let (valid, w_ver_id) = utils::verify_verifier_id(
