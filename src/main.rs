@@ -4,14 +4,17 @@ mod s3;
 mod services;
 
 use alloy::primitives::U256;
-use anyhow::{anyhow, Result};
 use chain::{node::ServiceNodeCall, service::ServiceCall, utils, verify::VerifyCon};
+use env_logger;
+use log::*;
 use node::Node;
 use std::env;
 use std::sync::Arc;
 
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn main() {
+    env_logger::init();
+
     let chain_http_api_end = env::var("CHAIN_HTTP_API_END").unwrap();
     let chain_ws_api_end = env::var("CHAIN_WS_API_END").unwrap();
     let service_timeout_str = env::var("SERVICE_TIMEOUT").unwrap();
@@ -26,6 +29,21 @@ async fn main() -> Result<()> {
     let staking_amount_str = env::var("VERIFIER_STAKING_AMOUNT").unwrap();
     let staking_amount = U256::from(staking_amount_str.parse::<u128>().unwrap());
 
+    info!("blockchain http api end: {}", chain_http_api_end);
+    info!("blockchain websocket api end: {}", chain_ws_api_end);
+    info!("service timeout: {}", service_timeout);
+    info!("contract addresses:");
+    info!("\tverify contract address: {}", verify_contract_addr);
+    info!(
+        "\tverifier node contract address: {}",
+        verifier_node_contract_addr
+    );
+    info!(
+        "verifier id: {}, name: {}, bio: {}, url: {}, staking amount: {}",
+        ver_id_str, name, bio, url, staking_amount
+    );
+    info!("seckey: {}", seckey);
+
     let fp = utils::create_http_provider(seckey.clone(), chain_http_api_end.as_str());
     let wp = utils::create_ws_provider(chain_ws_api_end).await;
     let service_call = ServiceCall::new(fp.clone());
@@ -33,6 +51,7 @@ async fn main() -> Result<()> {
     let verify_con = VerifyCon::new(verify_contract_addr.as_str(), fp);
 
     let ver_id = if ver_id_str == "".to_owned() {
+        info!("verifier id is not provided, start registering this node!");
         utils::register_verifier_node(
             service_node_call.clone(),
             verifier_node_contract_addr,
@@ -43,6 +62,7 @@ async fn main() -> Result<()> {
         )
         .await
     } else {
+        info!("verifier id is provided, start verifying it!");
         let (valid, w_ver_id) = utils::verify_verifier_id(
             ver_id_str,
             seckey,
@@ -51,7 +71,8 @@ async fn main() -> Result<()> {
         )
         .await;
         if !valid {
-            return Err(anyhow!("verifier node id not valid"));
+            error!("verifier id is invalid");
+            return;
         }
         w_ver_id.unwrap()
     };
@@ -65,7 +86,14 @@ async fn main() -> Result<()> {
         service_timeout,
     ));
 
-    _ = verifier_node.run().await?;
+    match verifier_node.run().await {
+        Ok(()) => {
+            info!("exiting...")
+        }
+        Err(e) => {
+            error!("error quiting: {}", e);
+        }
+    }
 
-    Ok(())
+    return;
 }

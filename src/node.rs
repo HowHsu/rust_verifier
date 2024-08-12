@@ -15,6 +15,7 @@ use alloy::{
 use anyhow::{anyhow, Result};
 use futures::future::join_all;
 use futures_util::stream::StreamExt;
+use log::*;
 use std::collections::HashMap;
 use std::env;
 use std::sync::Arc;
@@ -65,7 +66,7 @@ impl Node {
     }
 
     async fn run_verify_service(self: Arc<Self>, tx: broadcast::Sender<()>) -> Vec<JoinHandle<()>> {
-        println!("run_verify_service begin");
+        debug!("begin verify service");
         let ver_con = self.verify_con.clone();
         let provider = &self.ws_provider;
         let ser_addrs = ver_con.get_all_service_addr_and_name().await;
@@ -78,11 +79,9 @@ impl Node {
             let service_name = ser.0.clone();
             let service_addr = ser.1.clone();
             let service_node_addr = ser.2.clone();
-            println!(
+            debug!(
                 "service registered: name: {}, addr: {}, node_addr: {}",
-                service_name.clone(),
-                service_addr.clone(),
-                service_node_addr.clone()
+                &service_name, &service_addr, &service_node_addr
             );
             let handle = tokio::spawn(async move {
                 let mut verify_tasks = Vec::<JoinHandle<()>>::new();
@@ -108,32 +107,35 @@ impl Node {
                                 Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
                                     let Service::ResultSubmit {id, resHash, reportHash, timestamp} = log.log_decode().unwrap().inner.data;
                                     self3.reqs.clone().write().await.insert(id, true);
-
-                                    println!("ResultSubmit event: reqId: {}, reportHash: {}, timestamp: {}", id, reportHash, timestamp);
-
                                     let service_name2 = service_name.clone();
+
+                                    debug!("ResultSubmit event: service: {}, reqId: {}, reportHash: {}, timestamp: {}", &service_name2, id, reportHash, timestamp);
+
                                     let ver_con = self3.verify_con.clone();
                                     let new_verify_task = tokio::spawn(async move {
+                                        info!("spawn a work to handle a request: service: {}, request id: {}", &service_name2, id);
                                         let service_nodeid = self3.service_call.get_nodeid(service_addr.clone(), id).await;
 
-                                        println!("service_nodeid: {}", service_nodeid);
+                                        debug!("service_nodeid: {}", service_nodeid);
                                         let data_nodeid = self3.service_node_call.get_data_node_id(service_node_addr.clone(), service_nodeid).await;
-                                        println!("data_nodeid: {}", data_nodeid);
+                                        debug!("data_nodeid: {}", data_nodeid);
                                         let data_node_url = self3.service_node_call.get_url(env::var("DATA_NODE_CONTRACT_ADDR").unwrap().parse().unwrap(), data_nodeid).await;
-                                        println!("data_node_url: {}", data_node_url);
+                                        debug!("data_node_url: {}", data_node_url);
 
                                         let report_hash: [u8; 32] = reportHash.into();
                                         let report_hash_string: String = report_hash.iter().map(|byte| format!("{:02x}", byte)).collect();
-                                        println!("report_hash_string: {}", report_hash_string);
+                                        debug!("report_hash_string: {}", report_hash_string);
 
                                         let report = DataNode::new(data_node_url.as_str()).get_report(report_hash_string).await;
 
-                                        println!("report: {}", report);
+                                        debug!("report: {}", report);
                                         let res = self3.services.read().await.get(&service_name2).unwrap().service_handler(id, report);
 
-                                        println!("vote res: {}", res);
+                                        info!("verify res: {}", res);
                                         if res != 2 {
-                                            ver_con.vote(self3.verifier_id, cal_req_id(service_index, id), res == 1).await
+                                            debug!("voting starts");
+                                            ver_con.vote(self3.verifier_id, cal_req_id(service_index, id), res == 1).await;
+                                            debug!("voting ends");
                                         }
                                     });
                                     verify_tasks.push(new_verify_task);
@@ -141,15 +143,19 @@ impl Node {
                                 },
                                 Some(&Service::RequestSubmit::SIGNATURE_HASH) => {
                                     let Service::RequestSubmit {id, timestamp} = log.log_decode().unwrap().inner.data;
+                                    let service_name2 = service_name.clone();
+                                    debug!("RequestSubmit event: service: {}, reqId: {}, timestamp: {}", &service_name2, id, timestamp);
                                     let ver_con = self3.verify_con.clone();
                                     let req_id = cal_req_id(service_index, id);
                                     let serviced = *self3.reqs.read().await.get(&req_id).unwrap();
                                     if !serviced {
                                         let new_verify_task = tokio::spawn(async move {
                                             let service_timeout = self3.service_timeout;
+                                            info!("spwan a work to handle timeout: service: {}, request id: {}", &service_name2, id);
                                             sleep(Duration::from_secs(service_timeout)).await;
                                             let serviced = *self3.reqs.read().await.get(&req_id).unwrap();
                                             if !serviced {
+                                                info!("timeout voting triggered! serive: {}, request id: {}", &service_name2, id);
                                                 ver_con.vote(self3.verifier_id, req_id, false).await;
                                             }
                                         });
@@ -172,8 +178,9 @@ impl Node {
 
     fn run_data_sampling_service(&self, tx: broadcast::Sender<()>) -> JoinHandle<()> {
         tokio::spawn(async move {
-            println!("this is data sampling service");
-            println!("tx: {:?}", tx.subscribe());
+            info!("begin data sampling service");
+            debug!("tx: {:?}", tx.subscribe());
+            info!("end data sampling service");
         })
     }
 
@@ -183,7 +190,6 @@ impl Node {
 
     pub async fn run(self: Arc<Self>) -> Result<()> {
         if !self.check_staking().await {
-            println!("failed check_staking");
             return Err(anyhow!(
                 "A verifier must first stake 32 ether to join the network"
             ));
