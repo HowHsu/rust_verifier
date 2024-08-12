@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use tokio::runtime::Runtime;
 use verifier::gcp_verifier::GcpVerifier;
 
-#[derive(Clone)]
 pub struct Inference {
     name: String,
     // should be HashMap<i32, dyn TeeVerifier>, but cannot 'cause return value of verify
@@ -48,7 +47,7 @@ impl Service for Inference {
         let rt = Runtime::new().unwrap();
         let tee_type = 0;
         let verifier_runner = match self.tee_verifiers.get(&tee_type) {
-            Some(&ref runner) => runner.clone(),
+            Some(&ref runner) => runner,
             None => {
                 return 2;
             }
