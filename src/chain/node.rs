@@ -2,13 +2,23 @@ use super::utils::FP;
 use alloy::{
     primitives::{Address, U256},
     sol,
+    sol_types::SolEvent,
 };
 use anyhow::{anyhow, Result};
+use log::*;
 
 sol!(
     #[allow(missing_docs)]
     #[sol(rpc)]
     contract ServiceNode {
+        event NodeRegistered(
+            uint256 indexed nodeId,
+            string name,
+            string bio,
+            string url,
+            address owner,
+            uint256 stakeAmount
+        );
         function getUrl(uint256 nodeId) public view returns (string memory);
         function getDataNodeId(uint256 nodeId) public view returns (uint256);
         function getOwner(uint256 nodeId) public view returns (address);
@@ -63,9 +73,26 @@ impl ServiceNodeCall {
         let service_node = ServiceNode::new(con_addr, self.sp.clone());
         let call_builder = service_node.register(name, bio, url).value(value);
         let pending_tx = call_builder.send().await.unwrap();
-        let _receipt = pending_tx.get_receipt().await.unwrap();
-        match _receipt.status() {
-            true => Ok(U256::ZERO),
+        let receipt = pending_tx.get_receipt().await.unwrap();
+        match receipt.status() {
+            true => {
+                let log = receipt.inner.as_receipt().unwrap().logs.first().unwrap();
+                match log.topic0() {
+                    Some(&ServiceNode::NodeRegistered::SIGNATURE_HASH) => {
+                        let ServiceNode::NodeRegistered {
+                            nodeId,
+                            name,
+                            bio,
+                            url,
+                            owner,
+                            stakeAmount,
+                        } = log.log_decode().unwrap().inner.data;
+                        debug!("node registered: nodeId: {}, name: {}, bio: {}, url: {}, owner: {}, stakeAmount: {}", nodeId, name, bio, url, owner, stakeAmount);
+                        Ok(nodeId)
+                    }
+                    _ => Err(anyhow!("transaction has no NodeRegistered event error")),
+                }
+            }
             false => Err(anyhow!("transaction error")),
         }
     }
