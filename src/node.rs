@@ -184,16 +184,7 @@ impl Node {
         })
     }
 
-    async fn check_staking(&self) -> bool {
-        true
-    }
-
     pub async fn run(self: Arc<Self>) -> Result<()> {
-        if !self.check_staking().await {
-            return Err(anyhow!(
-                "A verifier must first stake 32 ether to join the network"
-            ));
-        }
         let (tx, _) = broadcast::channel::<()>(1);
         let mut handles = self.clone().run_verify_service(tx.clone()).await;
         handles.push(self.clone().run_data_sampling_service(tx.clone()));

@@ -74,14 +74,24 @@ async fn main() {
             ver_id_str,
             seckey,
             service_node_call.clone(),
-            verifier_node_contract_addr,
+            verifier_node_contract_addr.clone(),
         )
         .await;
         if !valid {
             error!("verifier id is invalid");
             return;
         }
-        w_ver_id.unwrap()
+
+        let ver_id = w_ver_id.unwrap();
+        let active = service_node_call
+            .is_active(verifier_node_contract_addr.parse().unwrap(), ver_id)
+            .await;
+        if !active {
+            error!("inactive node!");
+            return;
+        }
+
+        ver_id
     };
 
     let verifier_node = Arc::new(Node::new(
