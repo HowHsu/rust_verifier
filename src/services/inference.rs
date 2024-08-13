@@ -1,8 +1,8 @@
 use super::service::Service;
 use alloy::primitives::U256;
+use async_trait::async_trait;
 use common::tee::{verifier::TEEVerifier, TEEType};
 use std::collections::HashMap;
-use tokio::runtime::Runtime;
 use verifier::gcp_verifier::GcpVerifier;
 
 pub struct Inference {
@@ -38,13 +38,13 @@ impl Inference {
     }
 }
 
+#[async_trait]
 impl Service for Inference {
     fn service_name(&self) -> String {
         self.name.clone()
     }
 
-    fn service_handler(&self, _req_id: U256, report: String) -> u32 {
-        let rt = Runtime::new().unwrap();
+    async fn service_handler(&self, _req_id: U256, report: String) -> u32 {
         let tee_type = 0;
         let verifier_runner = match self.tee_verifiers.get(&tee_type) {
             Some(&ref runner) => runner,
@@ -54,7 +54,7 @@ impl Service for Inference {
         };
 
         println!("report is: {}", report.clone());
-        let verify_res = match rt.block_on(verifier_runner.verify(report, false)) {
+        let verify_res = match verifier_runner.verify(report, false).await {
             Ok(_res) => {
                 println!("no error");
                 1
