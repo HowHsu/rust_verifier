@@ -7,8 +7,7 @@ use verifier::gcp_verifier::GcpVerifier;
 
 pub struct Inference {
     name: String,
-    // should be HashMap<i32, dyn TeeVerifier>, but cannot 'cause return value of verify
-    tee_verifiers: HashMap<u32, GcpVerifier>,
+    tee_verifiers: HashMap<i32, Box<dyn TEEVerifier>>,
 }
 
 impl Inference {
@@ -27,8 +26,8 @@ impl Inference {
             issuer.to_string(),
         );
         tee_verifiers.insert(
-            i32::from(gcp_verifier.get_type().unwrap()) as u32,
-            gcp_verifier,
+            i32::from(gcp_verifier.get_type().unwrap()),
+            Box::new(gcp_verifier) as Box<dyn TEEVerifier>,
         );
 
         Self {
