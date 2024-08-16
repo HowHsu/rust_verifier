@@ -12,7 +12,7 @@ use alloy::{
     rpc::types::{BlockNumberOrTag, Filter},
     sol_types::SolEvent,
 };
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use futures::future::join_all;
 use futures_util::stream::StreamExt;
 use log::*;

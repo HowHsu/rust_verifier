@@ -1,7 +1,7 @@
 use super::service::Service;
 use alloy::primitives::U256;
 use async_trait::async_trait;
-use common::tee::{verifier::TEEVerifier, TEEType};
+use common::tee::verifier::TEEVerifier;
 use std::collections::HashMap;
 use verifier::gcp_verifier::GcpVerifier;
 
