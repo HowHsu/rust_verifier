@@ -129,7 +129,7 @@ impl Node {
 
                                         let report = DataNode::new(data_node_url.as_str()).get_report(report_hash_string).await;
                                         debug!("report: {}", report);
-                                        let res = self3.services.read().await.get(&service_name2).unwrap().service_handler(id, report).await;
+                                        let res = self3.services.read().await.get(&service_name2).unwrap().service_handler(self3.service_node_call.clone(), service_node_addr.clone(), id, service_nodeid, report).await;
 
                                         info!("verify res: {}", res);
                                         if res != 2 {

@@ -24,6 +24,7 @@ sol!(
         function getMinStake(uint256 nodeId) public view returns (uint256);
         function getDataNodeId(uint256 nodeId) public view returns (uint256);
         function getOwner(uint256 nodeId) public view returns (address);
+        function getTeeType(uint256 nodeId) public view returns (uint32);
         function isActive(uint256 nodeId) public view returns (bool);
         function register(string memory name, string memory bio, string memory url) external payable returns (uint256 id);
     }
@@ -72,6 +73,15 @@ impl ServiceNodeCall {
             service_node.getDataNodeId(node_id).call().await.unwrap();
 
         _0
+    }
+
+    pub async fn inference_node_get_tee_type(&self, con_addr: Address, node_id: U256) -> u32 {
+        let service_node = ServiceNode::new(con_addr, self.sp.clone());
+
+        let ServiceNode::getTeeTypeReturn { _0 } =
+            service_node.getTeeType(node_id).call().await.unwrap();
+
+        _0 as u32
     }
 
     pub async fn is_nodeid_valid(&self, con_addr: Address, nodeid: U256, owner: Address) -> bool {

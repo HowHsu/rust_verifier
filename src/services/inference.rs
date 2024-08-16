@@ -1,5 +1,6 @@
 use super::service::Service;
-use alloy::primitives::U256;
+use crate::chain::node::ServiceNodeCall;
+use alloy::primitives::{Address, U256};
 use async_trait::async_trait;
 use common::tee::verifier::TEEVerifier;
 use std::collections::HashMap;
@@ -43,8 +44,17 @@ impl Service for Inference {
         self.name.clone()
     }
 
-    async fn service_handler(&self, _req_id: U256, report: String) -> u32 {
-        let tee_type = 0;
+    async fn service_handler(
+        &self,
+        snc: ServiceNodeCall,
+        service_node_addr: Address,
+        _req_id: U256,
+        service_nodeid: U256,
+        report: String,
+    ) -> u32 {
+        let tee_type = snc
+            .inference_node_get_tee_type(service_node_addr, service_nodeid)
+            .await as i32;
         let verifier_runner = match self.tee_verifiers.get(&tee_type) {
             Some(&ref runner) => runner,
             None => {
