@@ -5,7 +5,7 @@ edition = "2021"
 
 [dependencies]
 tokio = { version = "1.38.0", features = ["full", "rt-multi-thread"] }
-alloy = { path = '/home/hao/extra_disk/blockchain/alloy/alloy/crates/alloy', features = ["full"] }
+alloy = { git = 'https://github.com/alloy-rs/alloy.git', package = 'alloy', features = ["full"] }
 minio = { git = 'https://github.com/minio/minio-rs', rev = 'b19513c90fa4' }
 futures-util = "0.3.30"
 eyre = "0.6.12"
@@ -16,8 +16,8 @@ serde = "1.0.204"
 jsonwebtoken = "9.3.0"
 url = "2.5.2"
 log = "0.4.22"
-verifier = { path = "/home/hao/extra_disk/blockchain/aizel/AizelInference/verifier" }
-common = { path = "/home/hao/extra_disk/blockchain/aizel/AizelInference/common" }
+verifier = { path = "../../AizelInference-main/verifier" }
+common = { path = "../../AizelInference-main/common" }
 futures = "0.3.30"
 env_logger = "0.11.5"
 async-trait = "0.1.81"
