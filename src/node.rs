@@ -17,7 +17,6 @@ use futures::future::join_all;
 use futures_util::stream::StreamExt;
 use log::*;
 use std::collections::HashMap;
-use std::env;
 use std::sync::Arc;
 use tokio::{
     self,
@@ -42,6 +41,7 @@ pub struct Node {
     services: ServiceMap,
     reqs: ReqMap,
     service_timeout: u64,
+    data_node_con_addr: String,
 }
 
 impl Node {
@@ -52,6 +52,7 @@ impl Node {
         service_node_call: ServiceNodeCall,
         ws_provider: WP,
         service_timeout: u64,
+        data_node_con_addr: String,
     ) -> Self {
         Self {
             verifier_id,
@@ -62,6 +63,7 @@ impl Node {
             services: init_services(),
             reqs: Arc::new(RwLock::new(HashMap::new())),
             service_timeout,
+            data_node_con_addr,
         }
     }
 
@@ -119,7 +121,7 @@ impl Node {
                                         debug!("service_nodeid: {}", service_nodeid);
                                         let data_nodeid = self3.service_node_call.get_data_node_id(service_node_addr.clone(), service_nodeid).await;
                                         debug!("data_nodeid: {}", data_nodeid);
-                                        let data_node_url = self3.service_node_call.get_url(env::var("DATA_NODE_CONTRACT_ADDR").unwrap().parse().unwrap(), data_nodeid).await;
+                                        let data_node_url = self3.service_node_call.get_url(self3.data_node_con_addr.parse().unwrap(), data_nodeid).await;
                                         debug!("data_node_url: {}", data_node_url);
 
                                         let report_hash: [u8; 32] = reportHash.into();

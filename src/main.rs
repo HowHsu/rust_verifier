@@ -21,6 +21,7 @@ async fn main() {
     let service_timeout = service_timeout_str.parse::<u64>().unwrap();
     let verify_contract_addr = env::var("VERIFY_CONTRACT_ADDR").unwrap();
     let verifier_node_contract_addr = env::var("VERIFIER_NODE_CONTRACT_ADDR").unwrap();
+    let data_node_contract_addr = env::var("DATA_NODE_CONTRACT_ADDR").unwrap();
     let seckey = env::var("PRIVATE_KEY").unwrap();
     let ver_id_str = env::var("VERIFIER_ID").unwrap();
     let name = env::var("VERIFIER_NAME").unwrap();
@@ -101,6 +102,7 @@ async fn main() {
         service_node_call,
         wp,
         service_timeout,
+        data_node_contract_addr,
     ));
 
     match verifier_node.run().await {
