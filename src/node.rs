@@ -148,13 +148,13 @@ impl Node {
                                     let ver_con = self3.verify_con.clone();
                                     let req_id = cal_req_id(service_index, id);
                                     debug!("request id after service index merge: {}", req_id);
-                                    let serviced = self3.reqs.read().await.get(&req_id) == None;
+                                    let serviced = self3.reqs.read().await.get(&req_id) != None;
                                     if !serviced {
                                         let new_verify_task = tokio::spawn(async move {
                                             let service_timeout = self3.service_timeout;
                                             info!("spwan a work to handle timeout: service: {}, request id: {}", &service_name2, id);
                                             sleep(Duration::from_secs(service_timeout)).await;
-                                            let serviced = self3.reqs.read().await.get(&req_id) == None;
+                                            let serviced = self3.reqs.read().await.get(&req_id) != None;
                                             if !serviced {
                                                 info!("timeout voting triggered! serive: {}, request id: {}", &service_name2, id);
                                                 ver_con.vote(self3.verifier_id, req_id, false).await;
