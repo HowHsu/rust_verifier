@@ -16,6 +16,7 @@ use anyhow::Result;
 use futures::future::join_all;
 use futures_util::stream::StreamExt;
 use log::*;
+use minio::s3::http::BaseUrl;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::{
@@ -123,6 +124,14 @@ impl Node {
                                         info!("data_nodeid: {}", data_nodeid);
                                         let data_node_url = self3.service_node_call.get_url(self3.data_node_con_addr.parse().unwrap(), data_nodeid).await;
                                         info!("data_node_url: {}", data_node_url);
+                                        // TODO: use this BaseUrl in DataNode::new()
+                                        match data_node_url.parse::<BaseUrl>() {
+                                            Err(e) => {
+                                                error!("parse data node url error: {}, service: {}, request: {}", e, &service_name2, id);
+                                                return;
+                                            },
+                                            _ => {},
+                                        };
 
                                         let report_hash: [u8; 32] = reportHash.into();
                                         let mut report_hash_string: String = report_hash.iter().map(|byte| format!("{:02x}", byte)).collect();

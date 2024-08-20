@@ -3,6 +3,7 @@ use crate::chain::node::ServiceNodeCall;
 use alloy::primitives::{Address, U256};
 use async_trait::async_trait;
 use common::tee::verifier::TEEVerifier;
+use log::*;
 use std::collections::HashMap;
 use verifier::gcp_verifier::GcpVerifier;
 
@@ -48,7 +49,7 @@ impl Service for Inference {
         &self,
         snc: ServiceNodeCall,
         service_node_addr: Address,
-        _req_id: U256,
+        req_id: U256,
         service_nodeid: U256,
         report: String,
     ) -> u32 {
@@ -62,20 +63,25 @@ impl Service for Inference {
             }
         };
 
-        println!("report is: {}", report.clone());
+        info!(
+            "service_handler: req id: {}, report is: {}",
+            req_id,
+            report.clone()
+        );
         let verify_res = match verifier_runner.verify(report, false).await {
             Ok(_res) => {
-                println!("no error");
+                info!("service handler: req id: {}, verify returns yes", req_id);
                 1
             }
             Err(e) => {
-                println!("verify error: {:?}", e);
+                info!(
+                    "service hadnler: req id: {}, verify returns no, error: {:?}",
+                    req_id, e
+                );
                 0
             }
         };
 
-        println!("the verify res is: {}", verify_res);
-
-        0
+        verify_res
     }
 }
