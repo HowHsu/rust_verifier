@@ -10,8 +10,8 @@ impl DataNode {
         Self {
             c: MinioClient::new(
                 data_node_url,
-                env::var("DATA_NODE_USER").unwrap().as_str(),
-                env::var("DATA_NODE_PWD").unwrap().as_str(),
+                env::var("AIZEL_DATA_NODE_USER").unwrap().as_str(),
+                env::var("AIZEL_DATA_NODE_PWD").unwrap().as_str(),
             ),
         }
     }

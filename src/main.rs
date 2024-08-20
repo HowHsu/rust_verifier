@@ -15,19 +15,19 @@ use std::sync::Arc;
 async fn main() {
     env_logger::init();
 
-    let chain_http_api_end = env::var("CHAIN_HTTP_API_END").unwrap();
-    let chain_ws_api_end = env::var("CHAIN_WS_API_END").unwrap();
-    let service_timeout_str = env::var("SERVICE_TIMEOUT").unwrap();
+    let chain_http_api_end = env::var("AIZEL_CHAIN_HTTP_API_END").unwrap();
+    let chain_ws_api_end = env::var("AIZEL_CHAIN_WS_API_END").unwrap();
+    let service_timeout_str = env::var("AIZEL_SERVICE_TIMEOUT").unwrap();
     let service_timeout = service_timeout_str.parse::<u64>().unwrap();
-    let verify_contract_addr = env::var("VERIFY_CONTRACT_ADDR").unwrap();
-    let verifier_node_contract_addr = env::var("VERIFIER_NODE_CONTRACT_ADDR").unwrap();
-    let data_node_contract_addr = env::var("DATA_NODE_CONTRACT_ADDR").unwrap();
-    let seckey = env::var("PRIVATE_KEY").unwrap();
-    let ver_id_str = env::var("VERIFIER_ID").unwrap();
-    let name = env::var("VERIFIER_NAME").unwrap();
-    let bio = env::var("VERIFIER_BIO").unwrap();
-    let url = env::var("VERIFIER_URL").unwrap();
-    let staking_amount_str = env::var("VERIFIER_STAKING_AMOUNT").unwrap();
+    let verify_contract_addr = env::var("AIZEL_VERIFY_CONTRACT_ADDR").unwrap();
+    let verifier_node_contract_addr = env::var("AIZEL_VERIFIER_NODE_CONTRACT_ADDR").unwrap();
+    let data_node_contract_addr = env::var("AIZEL_DATA_NODE_CONTRACT_ADDR").unwrap();
+    let seckey = env::var("AIZEL_PRIVATE_KEY").unwrap();
+    let ver_id_str = env::var("AIZEL_VERIFIER_ID").unwrap();
+    let name = env::var("AIZEL_VERIFIER_NAME").unwrap();
+    let bio = env::var("AIZEL_VERIFIER_BIO").unwrap();
+    let url = env::var("AIZEL_VERIFIER_URL").unwrap();
+    let staking_amount_str = env::var("AIZEL_VERIFIER_STAKING_AMOUNT").unwrap();
     let staking_amount = U256::from(staking_amount_str.parse::<u128>().unwrap());
 
     info!("blockchain http api end: {}", chain_http_api_end);
