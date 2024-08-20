@@ -68,7 +68,7 @@ impl Node {
     }
 
     async fn run_verify_service(self: Arc<Self>, tx: broadcast::Sender<()>) -> Vec<JoinHandle<()>> {
-        debug!("begin verify service");
+        info!("begin verify service");
         let ver_con = self.verify_con.clone();
         let provider = &self.ws_provider;
         let ser_addrs = ver_con.get_all_service_addr_and_name().await;
@@ -81,7 +81,7 @@ impl Node {
             let service_name = ser.0.clone();
             let service_addr = ser.1.clone();
             let service_node_addr = ser.2.clone();
-            debug!(
+            info!(
                 "service registered: name: {}, addr: {}, node_addr: {}",
                 &service_name, &service_addr, &service_node_addr
             );
@@ -111,33 +111,33 @@ impl Node {
                                     self3.reqs.clone().write().await.insert(id, true);
                                     let service_name2 = service_name.clone();
 
-                                    debug!("ResultSubmit event: service: {}, reqId: {}, reportHash: {}, timestamp: {}", &service_name2, id, reportHash, timestamp);
+                                    info!("ResultSubmit event: service: {}, reqId: {}, reportHash: {}, timestamp: {}", &service_name2, id, reportHash, timestamp);
 
                                     let ver_con = self3.verify_con.clone();
                                     let new_verify_task = tokio::spawn(async move {
                                         info!("spawn a work to handle a request: service: {}, request id: {}", &service_name2, id);
                                         let service_nodeid = self3.service_call.get_nodeid(service_addr.clone(), id).await;
 
-                                        debug!("service_nodeid: {}", service_nodeid);
+                                        info!("service_nodeid: {}", service_nodeid);
                                         let data_nodeid = self3.service_node_call.get_data_node_id(service_node_addr.clone(), service_nodeid).await;
-                                        debug!("data_nodeid: {}", data_nodeid);
+                                        info!("data_nodeid: {}", data_nodeid);
                                         let data_node_url = self3.service_node_call.get_url(self3.data_node_con_addr.parse().unwrap(), data_nodeid).await;
-                                        debug!("data_node_url: {}", data_node_url);
+                                        info!("data_node_url: {}", data_node_url);
 
                                         let report_hash: [u8; 32] = reportHash.into();
                                         let mut report_hash_string: String = report_hash.iter().map(|byte| format!("{:02x}", byte)).collect();
                                         report_hash_string = "0x".to_owned() + report_hash_string.as_str();
-                                        debug!("report_hash_string: {}", report_hash_string);
+                                        info!("report_hash_string: {}", report_hash_string);
 
                                         let report = DataNode::new(data_node_url.as_str()).get_report(report_hash_string).await;
-                                        debug!("report: {}", report);
+                                        info!("report: {}", report);
                                         let res = self3.services.read().await.get(&service_name2).unwrap().service_handler(self3.service_node_call.clone(), service_node_addr.clone(), id, service_nodeid, report).await;
 
                                         info!("verify res: {}", res);
                                         if res != 2 {
-                                            debug!("voting starts");
+                                            info!("voting starts");
                                             ver_con.vote(self3.verifier_id, cal_req_id(service_index, id), res == 1).await;
-                                            debug!("voting ends");
+                                            info!("voting ends");
                                         }
                                     });
                                     verify_tasks.push(new_verify_task);
@@ -146,10 +146,10 @@ impl Node {
                                 Some(&Service::RequestSubmit::SIGNATURE_HASH) => {
                                     let Service::RequestSubmit {id, timestamp} = log.log_decode().unwrap().inner.data;
                                     let service_name2 = service_name.clone();
-                                    debug!("RequestSubmit event: service: {}, reqId: {}, timestamp: {}", &service_name2, id, timestamp);
+                                    info!("RequestSubmit event: service: {}, reqId: {}, timestamp: {}", &service_name2, id, timestamp);
                                     let ver_con = self3.verify_con.clone();
                                     let req_id = cal_req_id(service_index, id);
-                                    debug!("request id after service index merge: {}", req_id);
+                                    info!("request id after service index merge: {}", req_id);
                                     let serviced = self3.reqs.read().await.get(&req_id) != None;
                                     if !serviced {
                                         let new_verify_task = tokio::spawn(async move {
@@ -182,7 +182,7 @@ impl Node {
     fn run_data_sampling_service(&self, tx: broadcast::Sender<()>) -> JoinHandle<()> {
         tokio::spawn(async move {
             info!("begin data sampling service");
-            debug!("tx: {:?}", tx.subscribe());
+            info!("tx: {:?}", tx.subscribe());
             info!("end data sampling service");
         })
     }

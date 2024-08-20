@@ -52,6 +52,6 @@ impl VerifyCon {
         let call_builder = self.contract.vote(ver_id, req_id, res);
         let pending_tx = call_builder.send().await.unwrap();
         let receipt = pending_tx.get_receipt().await;
-        debug!("vote tx receipt: {:?}", receipt);
+        info!("vote tx receipt: {:?}", receipt);
     }
 }

@@ -127,7 +127,7 @@ impl ServiceNodeCall {
                             owner,
                             stakeAmount,
                         } = log.log_decode().unwrap().inner.data;
-                        debug!("node registered: nodeId: {}, name: {}, bio: {}, url: {}, owner: {}, stakeAmount: {}", nodeId, name, bio, url, owner, stakeAmount);
+                        info!("node registered: nodeId: {}, name: {}, bio: {}, url: {}, owner: {}, stakeAmount: {}", nodeId, name, bio, url, owner, stakeAmount);
                         Ok(nodeId)
                     }
                     _ => Err(anyhow!("transaction has no NodeRegistered event error")),

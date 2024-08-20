@@ -95,6 +95,7 @@ async fn main() {
         ver_id
     };
 
+    info!("verifier id is: {}", ver_id);
     let verifier_node = Arc::new(Node::new(
         ver_id,
         verify_con,
