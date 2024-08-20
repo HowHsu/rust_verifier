@@ -107,7 +107,7 @@ impl Node {
                         Some(log) = stream.next() => {
                             match log.topic0() {
                                 Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
-                                    let Service::ResultSubmit {id, resHash, reportHash, timestamp} = log.log_decode().unwrap().inner.data;
+                                    let Service::ResultSubmit {id, reportHash, timestamp, ..} = log.log_decode().unwrap().inner.data;
                                     self3.reqs.clone().write().await.insert(id, true);
                                     let service_name2 = service_name.clone();
 
