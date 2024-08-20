@@ -13,6 +13,8 @@ sol!(
 );
 
 use crate::chain::verify::Verify::VerifyInstance;
+use log::*;
+
 type VerifyContract = VerifyInstance<HC, FP>;
 
 #[derive(Clone)]
@@ -49,6 +51,7 @@ impl VerifyCon {
     pub async fn vote(&self, ver_id: U256, req_id: U256, res: bool) {
         let call_builder = self.contract.vote(ver_id, req_id, res);
         let pending_tx = call_builder.send().await.unwrap();
-        let _receipt = pending_tx.get_receipt().await;
+        let receipt = pending_tx.get_receipt().await;
+        debug!("vote tx receipt: {:?}", receipt);
     }
 }
