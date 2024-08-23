@@ -1,10 +1,14 @@
 use super::client::MinioClient;
 use std::env;
+use reqwest::{Client, StatusCode};
+use anyhow::{anyhow, Result};
 
+#[allow(dead_code)]
 pub struct DataNode {
     c: MinioClient,
 }
 
+#[allow(dead_code)]
 impl DataNode {
     pub fn new(data_node_url: &str) -> Self {
         Self {
@@ -23,3 +27,22 @@ impl DataNode {
             .unwrap()
     }
 }
+
+pub async fn anonymous_get_report(data_node_url: &str, report_hash: String) -> Result<String> {
+    let client = Client::new();
+    let response = client
+        .get(format!("{}/inference-report/{}", data_node_url, report_hash).as_str())
+        .send().await?;
+    println!("{:?}", response);
+
+    match response.status() {
+        StatusCode::OK => {},
+        err_res => return Err(anyhow!("response status not 200 OK: {}", err_res)),
+
+    }
+
+    let text = response.text().await?;
+
+   Ok(text)
+}
+

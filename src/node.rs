@@ -4,6 +4,7 @@ use crate::chain::{
     utils::WP,
     verify::VerifyCon,
 };
+#[allow(unused_imports)]
 use crate::s3::data_node::DataNode;
 use crate::services::{init_services, service::Service as VerifiedService};
 use alloy::{
@@ -25,6 +26,7 @@ use tokio::{
     task::JoinHandle,
     time::{sleep, Duration},
 };
+use crate::s3::data_node::anonymous_get_report;
 
 type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn VerifiedService>>>>;
 type ReqMap = Arc<RwLock<HashMap<U256, bool>>>;
@@ -138,7 +140,15 @@ impl Node {
                                         report_hash_string = "0x".to_owned() + report_hash_string.as_str();
                                         info!("report_hash_string: {}", report_hash_string);
 
-                                        let report = DataNode::new(data_node_url.as_str()).get_report(report_hash_string).await;
+                                        let res = anonymous_get_report(data_node_url.as_str(), report_hash_string.clone()).await;
+                                        let report = match res {
+                                            Ok(r) => r,
+                                            Err(e) => {
+                                                info!("get report error: data_node_url: {}, report_hash: {}, error: {}", data_node_url, report_hash_string, e);
+                                                return;
+                                            }
+                                        };
+
                                         info!("report: {}", report);
                                         let res = self3.services.read().await.get(&service_name2).unwrap().service_handler(self3.service_node_call.clone(), service_node_addr.clone(), id, service_nodeid, report).await;
 

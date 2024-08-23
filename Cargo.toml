@@ -16,8 +16,8 @@ serde = "1.0.204"
 jsonwebtoken = "9.3.0"
 url = "2.5.2"
 log = "0.4.22"
-verifier = { path = "../../AizelInference-main/verifier" }
-common = { path = "../../AizelInference-main/common" }
+verifier = { path = "/home/hao/aizel_verifier/AizelInference/verifier" }
+common = { path = "/home/hao/aizel_verifier/AizelInference/common" }
 futures = "0.3.30"
 env_logger = "0.11.5"
 async-trait = "0.1.81"
