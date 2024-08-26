@@ -19,7 +19,7 @@ impl Inference {
             "asia-docker.pkg.dev/bionic-mercury-421809/aizel/aizel_inference:0.1.0";
         let image_digest =
             "sha256:01070a858de7f4874b3bbf69c0ab42862342b39d5c1b48c7ef55fb84231f8d31";
-        let audience = "https://sts.googleapis.com";
+        let audience = "http://aizel.com";
         let issuer = "https://confidentialcomputing.googleapis.com";
         let gcp_verifier = GcpVerifier::new(
             image_reference.to_string(),
