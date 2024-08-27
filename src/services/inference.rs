@@ -68,7 +68,7 @@ impl Service for Inference {
             req_id,
             report.clone()
         );
-        let verify_res = match verifier_runner.verify(report, false).await {
+        let verify_res = match verifier_runner.verify(report, true).await {
             Ok(_res) => {
                 info!("service handler: req id: {}, verify returns yes", req_id);
                 1
