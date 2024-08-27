@@ -1,3 +1,7 @@
+# Environment
+- first install node and npm, please refer to the official documentation
+- `npm install ethers` to install the ethers package.
+
 # Compile
 - `cargo build --release`
 
