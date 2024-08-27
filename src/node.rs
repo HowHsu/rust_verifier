@@ -105,7 +105,7 @@ impl Node {
                     for line in reader.lines() {
                         match line {
                             Ok(block_nr) => {
-                                info!("Rust received: {}", block_nr);
+                                debug!("Rust received: {}", block_nr);
                                 let bnr: u64 = block_nr.parse().unwrap();
                                 let filter2 = filter.clone().from_block(bnr);
                                 let logs = provider_copy.get_logs(&filter2).await.unwrap();
