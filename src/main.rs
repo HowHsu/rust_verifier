@@ -49,7 +49,7 @@ async fn main() {
     let wp = utils::create_ws_provider(chain_ws_api_end).await;
     let service_call = ServiceCall::new(fp.clone());
     let service_node_call = ServiceNodeCall::new(fp.clone());
-    let verify_con = VerifyCon::new(verify_contract_addr.as_str(), fp);
+    let verify_con = VerifyCon::new(verify_contract_addr.as_str(), fp.clone());
 
     let ver_id = if ver_id_str == "".to_owned() {
         info!("verifier id is not provided, start registering this node!");
@@ -101,6 +101,7 @@ async fn main() {
         verify_con,
         service_call,
         service_node_call,
+        fp,
         wp,
         service_timeout,
         data_node_contract_addr,

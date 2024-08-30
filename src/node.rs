@@ -1,7 +1,7 @@
 use crate::chain::{
     node::ServiceNodeCall,
     service::{Service, ServiceCall},
-    utils::WP,
+    utils::{FP, WP},
     verify::VerifyCon,
 };
 use crate::s3::data_node::anonymous_get_report;
@@ -34,6 +34,8 @@ pub struct Node {
     service_call: ServiceCall,
     service_node_call: ServiceNodeCall,
     verify_con: VerifyCon,
+    http_provider: FP,
+    #[allow(unused)]
     ws_provider: WP,
     services: ServiceMap,
     reqs: ReqMap,
@@ -41,15 +43,13 @@ pub struct Node {
     data_node_con_addr: String,
 }
 
-use std::io::{BufRead, BufReader};
-use std::process::{Command, Stdio};
-
 impl Node {
     pub fn new(
         verifier_id: U256,
         verify_con: VerifyCon,
         service_call: ServiceCall,
         service_node_call: ServiceNodeCall,
+        http_provider: FP,
         ws_provider: WP,
         service_timeout: u64,
         data_node_con_addr: String,
@@ -59,6 +59,7 @@ impl Node {
             verify_con,
             service_call,
             service_node_call,
+            http_provider,
             ws_provider,
             services: init_services(),
             reqs: Arc::new(RwLock::new(HashMap::new())),
@@ -70,7 +71,7 @@ impl Node {
     async fn run_verify_service(self: Arc<Self>, tx: broadcast::Sender<()>) -> Vec<JoinHandle<()>> {
         info!("begin verify service");
         let ver_con = self.verify_con.clone();
-        let provider = &self.ws_provider;
+        let provider = &self.http_provider;
         let ser_addrs = ver_con.get_all_service_addr_and_name().await;
         let mut listen_tsks = Vec::<JoinHandle<()>>::new();
 
@@ -87,175 +88,165 @@ impl Node {
             );
             let handle = tokio::spawn(async move {
                 let mut verify_tasks = Vec::<JoinHandle<()>>::new();
-                let filter = Filter::new().address(service_addr);
-                //let sub = provider_copy.subscribe_blocks().await.unwrap();
-                //let mut stream = sub.into_stream();
-
                 let service_index = i;
 
-                let mut child = Command::new("node")
-                    .arg("block_watcher.js")
-                    .stdout(Stdio::piped())
-                    .spawn()
-                    .expect("Failed to start node process");
+                let filter = Filter::new().address(service_addr);
+                let mut cur_block = match get_latest_block_number(&provider_copy).await {
+                    Some(nr) => nr,
+                    None => return,
+                };
 
-                if let Some(stdout) = child.stdout.take() {
-                    let reader = BufReader::new(stdout);
+                loop {
+                    let latest_block = match get_latest_block_number(&provider_copy).await {
+                        Some(nr) => nr,
+                        None => {
+                            break;
+                        }
+                    };
 
-                    for line in reader.lines() {
-                        match line {
-                            Ok(block_nr) => {
-                                debug!("Rust received: {}", block_nr);
-                                let bnr: u64 = block_nr.parse().unwrap();
-                                let filter2 = filter.clone().from_block(bnr);
-                                let logs = provider_copy.get_logs(&filter2).await.unwrap();
-                                for log in logs {
-                                    let self3 = self2.clone();
-                                    match log.topic0() {
-                                        Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
-                                            let Service::ResultSubmit {
+                    for bnr in cur_block..=latest_block - 8 {
+                        let filter2 = filter.clone().from_block(bnr);
+                        let logs = provider_copy.get_logs(&filter2).await.unwrap();
+                        for log in logs {
+                            let self3 = self2.clone();
+                            match log.topic0() {
+                                Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
+                                    let Service::ResultSubmit {
+                                        id,
+                                        reportHash,
+                                        timestamp,
+                                        ..
+                                    } = log.log_decode().unwrap().inner.data;
+                                    self3.reqs.clone().write().await.insert(id, true);
+                                    let service_name2 = service_name.clone();
+
+                                    info!("ResultSubmit event: service: {}, reqId: {}, reportHash: {}, timestamp: {}", &service_name2, id, reportHash, timestamp);
+
+                                    let ver_con = self3.verify_con.clone();
+                                    let new_verify_task = tokio::spawn(async move {
+                                        info!("spawn a work to handle a request: service: {}, request id: {}", &service_name2, id);
+                                        let service_nodeid = self3
+                                            .service_call
+                                            .get_nodeid(service_addr.clone(), id)
+                                            .await;
+
+                                        info!("service_nodeid: {}", service_nodeid);
+                                        let data_nodeid = self3
+                                            .service_node_call
+                                            .get_data_node_id(
+                                                service_node_addr.clone(),
+                                                service_nodeid,
+                                            )
+                                            .await;
+                                        info!("data_nodeid: {}", data_nodeid);
+                                        let data_node_url = self3
+                                            .service_node_call
+                                            .get_url(
+                                                self3.data_node_con_addr.parse().unwrap(),
+                                                data_nodeid,
+                                            )
+                                            .await;
+                                        info!("data_node_url: {}", data_node_url);
+                                        // TODO: use this BaseUrl in DataNode::new()
+                                        match data_node_url.parse::<BaseUrl>() {
+                                            Err(e) => {
+                                                error!("parse data node url error: {}, service: {}, request: {}", e, &service_name2, id);
+                                                return;
+                                            }
+                                            _ => {}
+                                        };
+
+                                        let report_hash: [u8; 32] = reportHash.into();
+                                        let mut report_hash_string: String = report_hash
+                                            .iter()
+                                            .map(|byte| format!("{:02x}", byte))
+                                            .collect();
+                                        report_hash_string =
+                                            "0x".to_owned() + report_hash_string.as_str();
+                                        info!("report_hash_string: {}", report_hash_string);
+
+                                        let res = anonymous_get_report(
+                                            data_node_url.as_str(),
+                                            report_hash_string.clone(),
+                                        )
+                                        .await;
+                                        let report = match res {
+                                            Ok(r) => r,
+                                            Err(e) => {
+                                                info!("get report error: data_node_url: {}, report_hash: {}, error: {}", data_node_url, report_hash_string, e);
+                                                return;
+                                            }
+                                        };
+
+                                        info!("report: {}", report);
+                                        let res = self3
+                                            .services
+                                            .read()
+                                            .await
+                                            .get(&service_name2)
+                                            .unwrap()
+                                            .service_handler(
+                                                self3.service_node_call.clone(),
+                                                service_node_addr.clone(),
                                                 id,
-                                                reportHash,
-                                                timestamp,
-                                                ..
-                                            } = log.log_decode().unwrap().inner.data;
-                                            self3.reqs.clone().write().await.insert(id, true);
-                                            let service_name2 = service_name.clone();
+                                                service_nodeid,
+                                                report,
+                                            )
+                                            .await;
 
-                                            info!("ResultSubmit event: service: {}, reqId: {}, reportHash: {}, timestamp: {}", &service_name2, id, reportHash, timestamp);
-
-                                            let ver_con = self3.verify_con.clone();
-                                            let new_verify_task = tokio::spawn(async move {
-                                                info!("spawn a work to handle a request: service: {}, request id: {}", &service_name2, id);
-                                                let service_nodeid = self3
-                                                    .service_call
-                                                    .get_nodeid(service_addr.clone(), id)
-                                                    .await;
-
-                                                info!("service_nodeid: {}", service_nodeid);
-                                                let data_nodeid = self3
-                                                    .service_node_call
-                                                    .get_data_node_id(
-                                                        service_node_addr.clone(),
-                                                        service_nodeid,
-                                                    )
-                                                    .await;
-                                                info!("data_nodeid: {}", data_nodeid);
-                                                let data_node_url = self3
-                                                    .service_node_call
-                                                    .get_url(
-                                                        self3.data_node_con_addr.parse().unwrap(),
-                                                        data_nodeid,
-                                                    )
-                                                    .await;
-                                                info!("data_node_url: {}", data_node_url);
-                                                // TODO: use this BaseUrl in DataNode::new()
-                                                match data_node_url.parse::<BaseUrl>() {
-                                                    Err(e) => {
-                                                        error!("parse data node url error: {}, service: {}, request: {}", e, &service_name2, id);
-                                                        return;
-                                                    }
-                                                    _ => {}
-                                                };
-
-                                                let report_hash: [u8; 32] = reportHash.into();
-                                                let mut report_hash_string: String = report_hash
-                                                    .iter()
-                                                    .map(|byte| format!("{:02x}", byte))
-                                                    .collect();
-                                                report_hash_string =
-                                                    "0x".to_owned() + report_hash_string.as_str();
-                                                info!("report_hash_string: {}", report_hash_string);
-
-                                                let res = anonymous_get_report(
-                                                    data_node_url.as_str(),
-                                                    report_hash_string.clone(),
+                                        info!("verify res: {}", res);
+                                        if res != 2 {
+                                            info!("voting starts");
+                                            ver_con
+                                                .vote(
+                                                    self3.verifier_id,
+                                                    cal_req_id(service_index, id),
+                                                    res == 1,
                                                 )
                                                 .await;
-                                                let report = match res {
-                                                    Ok(r) => r,
-                                                    Err(e) => {
-                                                        info!("get report error: data_node_url: {}, report_hash: {}, error: {}", data_node_url, report_hash_string, e);
-                                                        return;
-                                                    }
-                                                };
-
-                                                info!("report: {}", report);
-                                                let res = self3
-                                                    .services
-                                                    .read()
-                                                    .await
-                                                    .get(&service_name2)
-                                                    .unwrap()
-                                                    .service_handler(
-                                                        self3.service_node_call.clone(),
-                                                        service_node_addr.clone(),
-                                                        id,
-                                                        service_nodeid,
-                                                        report,
-                                                    )
-                                                    .await;
-
-                                                info!("verify res: {}", res);
-                                                if res != 2 {
-                                                    info!("voting starts");
-                                                    ver_con
-                                                        .vote(
-                                                            self3.verifier_id,
-                                                            cal_req_id(service_index, id),
-                                                            res == 1,
-                                                        )
-                                                        .await;
-                                                    info!("voting ends");
-                                                }
-                                            });
-                                            verify_tasks.push(new_verify_task);
+                                            info!("voting ends");
                                         }
-                                        Some(&Service::RequestSubmit::SIGNATURE_HASH) => {
-                                            let Service::RequestSubmit { id, timestamp } =
-                                                log.log_decode().unwrap().inner.data;
-                                            let service_name2 = service_name.clone();
-                                            info!("RequestSubmit event: service: {}, reqId: {}, timestamp: {}", &service_name2, id, timestamp);
-                                            let ver_con = self3.verify_con.clone();
-                                            let req_id = cal_req_id(service_index, id);
-                                            info!(
-                                                "request id after service index merge: {}",
-                                                req_id
-                                            );
+                                    });
+                                    verify_tasks.push(new_verify_task);
+                                }
+                                Some(&Service::RequestSubmit::SIGNATURE_HASH) => {
+                                    let Service::RequestSubmit { id, timestamp } =
+                                        log.log_decode().unwrap().inner.data;
+                                    let service_name2 = service_name.clone();
+                                    info!("RequestSubmit event: service: {}, reqId: {}, timestamp: {}", &service_name2, id, timestamp);
+                                    let ver_con = self3.verify_con.clone();
+                                    let req_id = cal_req_id(service_index, id);
+                                    info!("request id after service index merge: {}", req_id);
+                                    let serviced = self3.reqs.read().await.get(&req_id) != None;
+                                    if !serviced {
+                                        let new_verify_task = tokio::spawn(async move {
+                                            let service_timeout = self3.service_timeout;
+                                            info!("spwan a work to handle timeout: service: {}, request id: {}", &service_name2, id);
+                                            sleep(Duration::from_secs(service_timeout)).await;
                                             let serviced =
                                                 self3.reqs.read().await.get(&req_id) != None;
                                             if !serviced {
-                                                let new_verify_task = tokio::spawn(async move {
-                                                    let service_timeout = self3.service_timeout;
-                                                    info!("spwan a work to handle timeout: service: {}, request id: {}", &service_name2, id);
-                                                    sleep(Duration::from_secs(service_timeout))
-                                                        .await;
-                                                    let serviced =
-                                                        self3.reqs.read().await.get(&req_id)
-                                                            != None;
-                                                    if !serviced {
-                                                        info!("timeout voting triggered! serive: {}, request id: {}", &service_name2, id);
-                                                        ver_con
-                                                            .vote(self3.verifier_id, req_id, false)
-                                                            .await;
-                                                    }
-                                                });
-                                                verify_tasks.push(new_verify_task);
+                                                info!("timeout voting triggered! serive: {}, request id: {}", &service_name2, id);
+                                                ver_con
+                                                    .vote(self3.verifier_id, req_id, false)
+                                                    .await;
                                             }
-                                        }
-                                        _ => (),
+                                        });
+                                        verify_tasks.push(new_verify_task);
                                     }
                                 }
-                            }
-                            Err(e) => {
-                                eprintln!("Error reading line: {}", e);
+                                _ => (),
                             }
                         }
                     }
-                    _ = rx.recv().await;
-                    for t in verify_tasks {
-                        _ = t.await;
+                    if latest_block - 8 > cur_block {
+                        cur_block = latest_block - 8;
                     }
+                    sleep(Duration::from_secs(1)).await;
+                }
+                _ = rx.recv().await;
+                for t in verify_tasks {
+                    _ = t.await;
                 }
             });
 
@@ -285,5 +276,15 @@ impl Node {
         _ = join_all(handles);
 
         Ok(())
+    }
+}
+
+async fn get_latest_block_number(fp: &FP) -> Option<u64> {
+    match fp.get_block_number().await {
+        Ok(nr) => Some(nr),
+        Err(e) => {
+            error!("get latest block number error: {}", e);
+            None
+        }
     }
 }
