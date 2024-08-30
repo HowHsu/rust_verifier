@@ -40,6 +40,7 @@ pub struct Node {
     services: ServiceMap,
     reqs: ReqMap,
     service_timeout: u64,
+    scan_block_interval: u64,
     data_node_con_addr: String,
 }
 
@@ -52,6 +53,7 @@ impl Node {
         http_provider: FP,
         ws_provider: WP,
         service_timeout: u64,
+        scan_block_interval: u64,
         data_node_con_addr: String,
     ) -> Self {
         Self {
@@ -64,6 +66,7 @@ impl Node {
             services: init_services(),
             reqs: Arc::new(RwLock::new(HashMap::new())),
             service_timeout,
+            scan_block_interval,
             data_node_con_addr,
         }
     }
@@ -242,7 +245,7 @@ impl Node {
                     if latest_block - 8 > cur_block {
                         cur_block = latest_block - 8;
                     }
-                    sleep(Duration::from_secs(1)).await;
+                    sleep(Duration::from_secs(self2.scan_block_interval)).await;
                 }
                 _ = rx.recv().await;
                 for t in verify_tasks {

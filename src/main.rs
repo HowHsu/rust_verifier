@@ -19,6 +19,8 @@ async fn main() {
     let chain_ws_api_end = env::var("AIZEL_CHAIN_WS_API_END").unwrap();
     let service_timeout_str = env::var("AIZEL_SERVICE_TIMEOUT").unwrap();
     let service_timeout = service_timeout_str.parse::<u64>().unwrap();
+    let scan_block_interval_str = env::var("AIZEL_SCAN_BLOCK_INTERVAL").unwrap();
+    let scan_block_interval = scan_block_interval_str.parse::<u64>().unwrap();
     let verify_contract_addr = env::var("AIZEL_VERIFY_CONTRACT_ADDR").unwrap();
     let verifier_node_contract_addr = env::var("AIZEL_VERIFIER_NODE_CONTRACT_ADDR").unwrap();
     let data_node_contract_addr = env::var("AIZEL_DATA_NODE_CONTRACT_ADDR").unwrap();
@@ -104,6 +106,7 @@ async fn main() {
         fp,
         wp,
         service_timeout,
+        scan_block_interval,
         data_node_contract_addr,
     ));
 
