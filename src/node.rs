@@ -135,9 +135,10 @@ impl Node {
                 ..
             } = log.log_decode().unwrap().inner.data;
             info!("[spwan work]: ResultSubmit event: service: {}, reqId: {}, reportHash: {}, timestamp: {}", &service_name, id, reportHash, timestamp);
-            match this.reqs.read().await.get(&id) {
+            let req_id = cal_req_id(service_index, id);
+            match this.reqs.read().await.get(&req_id) {
                 None => {
-                    this.reqs.clone().write().await.insert(id, true);
+                    this.reqs.clone().write().await.insert(req_id, true);
                 }
                 _ => {
                     return;
@@ -176,7 +177,7 @@ impl Node {
                 .service_handler(
                     this.service_node_call.clone(),
                     service_node_addr,
-                    id,
+                    req_id,
                     service_nodeid,
                     report,
                 )
@@ -185,9 +186,7 @@ impl Node {
             info!("verify res: {}", res);
             if res != 2 {
                 info!("voting starts");
-                ver_con
-                    .vote(this.verifier_id, cal_req_id(service_index, id), res == 1)
-                    .await;
+                ver_con.vote(this.verifier_id, req_id, res == 1).await;
                 info!("voting ends");
             }
         })
