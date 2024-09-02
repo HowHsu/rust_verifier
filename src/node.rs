@@ -291,7 +291,7 @@ impl Node {
                 let service_index = i;
 
                 let filter = Filter::new().address(service_addr);
-                let mut cur_block = match get_latest_block_number(&provider_copy).await {
+                let mut next_block = match get_latest_block_number(&provider_copy).await {
                     Some(nr) => nr,
                     None => return,
                 };
@@ -304,7 +304,7 @@ impl Node {
                         }
                     };
 
-                    for bnr in cur_block..=latest_block - 8 {
+                    for bnr in next_block..=latest_block - 8 {
                         let filter2 = filter.clone().from_block(bnr);
                         let logs = provider_copy.get_logs(&filter2).await.unwrap();
                         for log in logs {
@@ -321,8 +321,8 @@ impl Node {
                                 .await;
                         }
                     }
-                    if latest_block - 8 > cur_block {
-                        cur_block = latest_block - 8;
+                    if latest_block - 7 > next_block {
+                        next_block = latest_block - 7;
                     }
                     sleep(Duration::from_secs(self2.scan_block_interval)).await;
                 }
