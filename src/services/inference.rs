@@ -16,7 +16,7 @@ impl Inference {
     pub fn new(name: &str) -> Self {
         let mut tee_verifiers = HashMap::new();
         let image_reference =
-            "asia-docker.pkg.dev/bionic-mercury-421809/aizel/aizel_inference:0.1.0";
+            "asia-docker.pkg.dev/bionic-mercury-421809/aizel/aizel_inference:0.0.1";
         let image_digest =
             "sha256:01070a858de7f4874b3bbf69c0ab42862342b39d5c1b48c7ef55fb84231f8d31";
         let audience = "http://aizel.com";
