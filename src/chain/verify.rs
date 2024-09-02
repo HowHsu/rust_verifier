@@ -1,8 +1,10 @@
 use super::utils::{FP, HC};
 use alloy::{
+    contract::Error,
     primitives::{Address, U256},
     sol,
     sol_types::{private, SolType},
+    transports::TransportError,
 };
 
 sol!(
@@ -14,6 +16,7 @@ sol!(
 
 use crate::chain::verify::Verify::VerifyInstance;
 use log::*;
+use tokio::time::{sleep, Duration};
 
 type VerifyContract = VerifyInstance<HC, FP>;
 
@@ -50,7 +53,31 @@ impl VerifyCon {
 
     pub async fn vote(&self, ver_id: U256, req_id: U256, res: bool) {
         let call_builder = self.contract.vote(ver_id, req_id, res).gas(1000000);
-        let pending_tx = call_builder.send().await.unwrap();
+        let pending_tx;
+        loop {
+            match call_builder.send().await {
+                Ok(tx) => {
+                    pending_tx = tx;
+                    break;
+                }
+                Err(e) => match e {
+                    Error::TransportError(TransportError::ErrorResp(ref error_payload)) => {
+                        let code = error_payload.code;
+                        if code != -32603 {
+                            error!("send vote tx: got error: {}", e);
+                            return;
+                        } else {
+                            sleep(Duration::from_secs(2)).await;
+                            info!("send vote tx: the previous one hasnt been onchain, trying again...");
+                        }
+                    }
+                    _ => {
+                        error!("send vote tx: An unexpected error occurred: {:?}", e);
+                        return;
+                    }
+                },
+            }
+        }
         let receipt = pending_tx.get_receipt().await;
         info!("vote tx receipt: {:?}", receipt);
     }
