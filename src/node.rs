@@ -136,13 +136,11 @@ impl Node {
             } = log.log_decode().unwrap().inner.data;
             info!("[spwan work]: ResultSubmit event: service: {}, reqId: {}, reportHash: {}, timestamp: {}", &service_name, id, reportHash, timestamp);
             let req_id = cal_req_id(service_index, id);
-            match this.reqs.read().await.get(&req_id) {
-                None => {
-                    this.reqs.clone().write().await.insert(req_id, true);
-                }
-                _ => {
-                    return;
-                }
+            let exists = this.reqs.read().await.contains_key(&req_id);
+            if !exists {
+                this.reqs.write().await.insert(req_id, true);
+            } else {
+                return;
             }
 
             let service_nodeid = this.service_call.get_nodeid(service_addr, id).await;
@@ -207,15 +205,13 @@ impl Node {
                 &service_name, id
             );
             sleep(Duration::from_secs(service_timeout)).await;
-            match this.reqs.read().await.get(&req_id) {
-                None => {
-                    info!(
-                        "timeout voting triggered! serive: {}, request id: {}",
-                        &service_name, id
-                    );
-                    ver_con.vote(this.verifier_id, req_id, false).await;
-                }
-                _ => {}
+            let exists = this.reqs.read().await.contains_key(&req_id);
+            if !exists {
+                info!(
+                    "timeout voting triggered! serive: {}, request id: {}",
+                    &service_name, id
+                );
+                ver_con.vote(this.verifier_id, req_id, false).await;
             }
         })
     }
@@ -250,17 +246,15 @@ impl Node {
                 );
                 let req_id = cal_req_id(service_index, id);
                 info!("request id after service index merge: {}", req_id);
-                match self.clone().reqs.read().await.get(&req_id) {
-                    None => {
-                        let new_verify_task = self.create_verify_timeout_task(
-                            id,
-                            req_id,
-                            service_name.to_owned(),
-                            ver_con,
-                        );
-                        verify_tasks.push(new_verify_task);
-                    }
-                    _ => {}
+                let exists = self.clone().reqs.read().await.contains_key(&req_id);
+                if !exists {
+                    let new_verify_task = self.create_verify_timeout_task(
+                        id,
+                        req_id,
+                        service_name.to_owned(),
+                        ver_con,
+                    );
+                    verify_tasks.push(new_verify_task);
                 }
             }
             _ => (),
