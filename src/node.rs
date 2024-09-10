@@ -300,6 +300,10 @@ impl Node {
                     for bnr in next_block..=latest_block - 8 {
                         let filter2 = filter.clone().from_block(bnr);
                         let logs = provider_copy.get_logs(&filter2).await.unwrap();
+                        if logs.is_empty() {
+                            continue;
+                        }
+                        info!("found specific logs in block {}", bnr);
                         for log in logs {
                             let self3 = self2.clone();
                             self3
