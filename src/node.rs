@@ -124,9 +124,9 @@ impl Node {
         service_index: usize,
         service_addr: Address,
         service_node_addr: Address,
-        ver_con: VerifyCon,
     ) -> JoinHandle<()> {
         let this = self.clone();
+        let ver_con = this.verify_con.clone();
         tokio::spawn(async move {
             let Service::ResultSubmit {
                 id,
@@ -195,9 +195,9 @@ impl Node {
         id: U256,
         req_id: U256,
         service_name: String,
-        ver_con: VerifyCon,
     ) -> JoinHandle<()> {
         let this = self.clone();
+        let ver_con = this.verify_con.clone();
         tokio::spawn(async move {
             let service_timeout = this.service_timeout;
             info!(
@@ -225,7 +225,6 @@ impl Node {
         service_node_addr: &Address,
         verify_tasks: &mut Vec<JoinHandle<()>>,
     ) {
-        let ver_con = self.verify_con.clone();
         match log.topic0() {
             Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
                 let new_verify_task = self.create_verify_task(
@@ -234,7 +233,6 @@ impl Node {
                     service_index,
                     service_addr.to_owned(),
                     service_node_addr.to_owned(),
-                    ver_con,
                 );
                 verify_tasks.push(new_verify_task);
             }
@@ -248,12 +246,8 @@ impl Node {
                 info!("request id after service index merge: {}", req_id);
                 let exists = self.clone().reqs.read().await.contains_key(&req_id);
                 if !exists {
-                    let new_verify_task = self.create_verify_timeout_task(
-                        id,
-                        req_id,
-                        service_name.to_owned(),
-                        ver_con,
-                    );
+                    let new_verify_task =
+                        self.create_verify_timeout_task(id, req_id, service_name.to_owned());
                     verify_tasks.push(new_verify_task);
                 }
             }
