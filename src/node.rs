@@ -19,16 +19,28 @@ use futures::future::join_all;
 use log::*;
 use minio::s3::http::BaseUrl;
 use std::collections::HashMap;
+use std::collections::VecDeque;
 use std::sync::Arc;
 use tokio::{
     self,
-    sync::{broadcast, RwLock},
+    sync::{broadcast, Mutex, RwLock},
     task::JoinHandle,
     time::{sleep, Duration},
 };
 
+struct Task {
+    tsk_type: u8,
+    id: Option<U256>,
+    name: String,
+    index: usize,
+    addr: Option<Address>,
+    node_addr: Option<Address>,
+    log: Option<Log>,
+}
+
 type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn VerifiedService>>>>;
 type ReqMap = Arc<RwLock<HashMap<U256, bool>>>;
+type TaskQueue = Arc<Mutex<VecDeque<Task>>>;
 
 fn cal_req_id(index: usize, raw_id: U256) -> U256 {
     raw_id + (U256::from(index) << 246)
@@ -47,6 +59,7 @@ pub struct Node {
     service_timeout: u64,
     scan_block_interval: u64,
     data_node_con_addr: String,
+    tasks: TaskQueue,
 }
 
 impl Node {
@@ -73,6 +86,7 @@ impl Node {
             service_timeout,
             scan_block_interval,
             data_node_con_addr,
+            tasks: Arc::new(Mutex::new(VecDeque::new())),
         }
     }
 
@@ -117,16 +131,16 @@ impl Node {
         }
     }
 
-    fn create_verify_task(
-        self: Arc<Self>,
-        log: Log,
-        service_name: String,
-        service_index: usize,
-        service_addr: Address,
-        service_node_addr: Address,
-    ) -> JoinHandle<()> {
+    fn run_verify_task(self: Arc<Self>, t: Task) -> JoinHandle<()> {
         let this = self.clone();
         let ver_con = this.verify_con.clone();
+
+        let service_name = t.name;
+        let service_index = t.index;
+        let service_addr = t.addr.unwrap();
+        let service_node_addr = t.node_addr.unwrap();
+        let log = t.log.unwrap();
+
         tokio::spawn(async move {
             let Service::ResultSubmit {
                 id,
@@ -190,14 +204,13 @@ impl Node {
         })
     }
 
-    fn create_verify_timeout_task(
-        self: Arc<Self>,
-        id: U256,
-        req_id: U256,
-        service_name: String,
-    ) -> JoinHandle<()> {
+    fn run_verify_timeout_task(self: Arc<Self>, t: Task) -> JoinHandle<()> {
         let this = self.clone();
         let ver_con = this.verify_con.clone();
+
+        let id = t.id.unwrap();
+        let service_name = t.name;
+        let service_index = t.index;
         tokio::spawn(async move {
             let service_timeout = this.service_timeout;
             info!(
@@ -205,6 +218,7 @@ impl Node {
                 &service_name, id
             );
             sleep(Duration::from_secs(service_timeout)).await;
+            let req_id = cal_req_id(service_index, id);
             let exists = this.reqs.read().await.contains_key(&req_id);
             if !exists {
                 info!(
@@ -216,6 +230,66 @@ impl Node {
         })
     }
 
+    async fn add_verify_task(
+        self: Arc<Self>,
+        log: Log,
+        service_name: String,
+        service_index: usize,
+        service_addr: Address,
+        service_node_addr: Address,
+    ) {
+        let mut q = self.tasks.lock().await;
+        let tsk = Task {
+            tsk_type: 0,
+            id: None,
+            name: service_name,
+            index: service_index,
+            addr: Some(service_addr),
+            node_addr: Some(service_node_addr),
+            log: Some(log),
+        };
+        q.push_back(tsk);
+    }
+
+    async fn add_verify_timeout_task(
+        self: Arc<Self>,
+        id: U256,
+        service_index: usize,
+        service_name: String,
+    ) {
+        let mut q = self.tasks.lock().await;
+        let tsk = Task {
+            tsk_type: 1,
+            id: Some(id),
+            name: service_name,
+            index: service_index,
+            addr: None,
+            node_addr: None,
+            log: None,
+        };
+        q.push_back(tsk);
+    }
+
+    async fn process_queue(self: Arc<Self>) -> Option<JoinHandle<()>> {
+        let tsk = {
+            let mut q = self.tasks.lock().await;
+            q.pop_front()
+        };
+
+        let raw_tsk = match tsk {
+            Some(t) => t,
+            None => {
+                return None;
+            }
+        };
+
+        if raw_tsk.tsk_type == 0 {
+            Some(self.run_verify_task(raw_tsk))
+        } else {
+            Some(self.run_verify_timeout_task(raw_tsk))
+        }
+    }
+
     async fn handle_log(
         self: Arc<Self>,
         log: Log,
@@ -223,18 +297,17 @@ impl Node {
         service_name: &str,
         service_addr: &Address,
         service_node_addr: &Address,
-        verify_tasks: &mut Vec<JoinHandle<()>>,
     ) {
         match log.topic0() {
             Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
-                let new_verify_task = self.create_verify_task(
+                self.add_verify_task(
                     log,
                     service_name.to_owned(),
                     service_index,
                     service_addr.to_owned(),
                     service_node_addr.to_owned(),
-                );
-                verify_tasks.push(new_verify_task);
+                )
+                .await;
             }
             Some(&Service::RequestSubmit::SIGNATURE_HASH) => {
                 let Service::RequestSubmit { id, timestamp } = log.log_decode().unwrap().inner.data;
@@ -246,12 +319,31 @@ impl Node {
                 info!("request id after service index merge: {}", req_id);
                 let exists = self.clone().reqs.read().await.contains_key(&req_id);
                 if !exists {
-                    let new_verify_task =
-                        self.create_verify_timeout_task(id, req_id, service_name.to_owned());
-                    verify_tasks.push(new_verify_task);
+                    self.add_verify_timeout_task(id, service_index, service_name.to_owned())
+                        .await;
                 }
             }
             _ => (),
+        }
+    }
+
+    async fn queue_worker(self: Arc<Self>, mut rx: broadcast::Receiver<()>) {
+        let mut verify_tsks = Vec::<JoinHandle<()>>::new();
+        loop {
+            tokio::select! {
+                _  = rx.recv() => {
+                    info!("[queue worker] received cancel signal, quiting...");
+                    for t in verify_tsks {
+                        _ = t.await;
+                    }
+                    break;
+                }
+                handle = self.clone().process_queue() => {
+                    if handle.is_some() {
+                        verify_tsks.push(handle.unwrap());
+                    }
+                }
+            }
         }
     }
 
@@ -260,12 +352,14 @@ impl Node {
         let ver_con = self.verify_con.clone();
         let provider = &self.http_provider;
         let ser_addrs = ver_con.get_all_service_addr_and_name().await;
-        let mut listen_tsks = Vec::<JoinHandle<()>>::new();
+        let mut queue_tsks = Vec::<JoinHandle<()>>::new();
 
         for (i, ser) in ser_addrs.iter().enumerate() {
             let self2 = self.clone();
+            let self3 = self.clone();
             let provider_copy = provider.clone();
             let mut rx = tx.subscribe();
+            let rx2 = tx.subscribe();
             let service_name = ser.0.clone();
             let service_addr = ser.1.clone();
             let service_node_addr = ser.2.clone();
@@ -273,8 +367,12 @@ impl Node {
                 "service registered: name: {}, addr: {}, node_addr: {}",
                 &service_name, &service_addr, &service_node_addr
             );
-            let handle = tokio::spawn(async move {
-                let mut verify_tasks = Vec::<JoinHandle<()>>::new();
+            let worker_handle = tokio::spawn(async move {
+                self2.queue_worker(rx2).await;
+            });
+            queue_tsks.push(worker_handle);
+
+            let listen_handle = tokio::spawn(async move {
                 let service_index = i;
 
                 let filter = Filter::new().address(service_addr);
@@ -299,15 +397,14 @@ impl Node {
                         }
                         info!("found specific logs in block {}", bnr);
                         for log in logs {
-                            let self3 = self2.clone();
-                            self3
+                            let self4 = self3.clone();
+                            self4
                                 .handle_log(
                                     log,
                                     service_index,
                                     &service_name,
                                     &service_addr,
                                     &service_node_addr,
-                                    &mut verify_tasks,
                                 )
                                 .await;
                         }
@@ -315,18 +412,15 @@ impl Node {
                     if latest_block - 7 > next_block {
                         next_block = latest_block - 7;
                     }
-                    sleep(Duration::from_secs(self2.scan_block_interval)).await;
+                    sleep(Duration::from_secs(self3.scan_block_interval)).await;
                 }
                 _ = rx.recv().await;
-                for t in verify_tasks {
-                    _ = t.await;
-                }
             });
 
-            listen_tsks.push(handle);
+            queue_tsks.push(listen_handle);
         }
 
-        listen_tsks
+        queue_tsks
     }
 
     fn run_data_sampling_service(&self, tx: broadcast::Sender<()>) -> JoinHandle<()> {
