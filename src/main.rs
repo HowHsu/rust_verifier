@@ -32,6 +32,9 @@ async fn main() {
     let staking_amount_str = env::var("AIZEL_VERIFIER_STAKING_AMOUNT").unwrap();
     let staking_amount = U256::from(staking_amount_str.parse::<u128>().unwrap());
 
+    let concurrent_nr_str = env::var("AIZEL_VERIFIER_CONCURRENT_NR").unwrap();
+    let concurrent_nr = concurrent_nr_str.parse::<usize>().unwrap();
+
     info!("blockchain http api end: {}", chain_http_api_end);
     info!("blockchain websocket api end: {}", chain_ws_api_end);
     info!("service timeout: {}", service_timeout);
@@ -46,6 +49,8 @@ async fn main() {
         ver_id_str, name, bio, url, staking_amount
     );
     info!("seckey: {}", seckey);
+
+    info!("concurrent number is: {}", concurrent_nr);
 
     let fp = utils::create_http_provider(seckey.clone(), chain_http_api_end.as_str());
     let wp = utils::create_ws_provider(chain_ws_api_end).await;
@@ -108,6 +113,7 @@ async fn main() {
         service_timeout,
         scan_block_interval,
         data_node_contract_addr,
+        concurrent_nr,
     ));
 
     match verifier_node.run().await {

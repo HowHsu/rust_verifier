@@ -23,7 +23,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use tokio::{
     self,
-    sync::{broadcast, Mutex, RwLock},
+    sync::{broadcast, Mutex, RwLock, Semaphore},
     task::JoinHandle,
     time::{sleep, Duration},
 };
@@ -60,6 +60,7 @@ pub struct Node {
     scan_block_interval: u64,
     data_node_con_addr: String,
     tasks: TaskQueue,
+    concurrent_nr: usize,
 }
 
 impl Node {
@@ -73,6 +74,7 @@ impl Node {
         service_timeout: u64,
         scan_block_interval: u64,
         data_node_con_addr: String,
+        concurrent_nr: usize,
     ) -> Self {
         Self {
             verifier_id,
@@ -87,6 +89,7 @@ impl Node {
             scan_block_interval,
             data_node_con_addr,
             tasks: Arc::new(Mutex::new(VecDeque::new())),
+            concurrent_nr,
         }
     }
 
@@ -131,7 +134,7 @@ impl Node {
         }
     }
 
-    fn run_verify_task(self: Arc<Self>, t: Task) -> JoinHandle<()> {
+    async fn run_verify_task(self: Arc<Self>, t: Task, sem: Arc<Semaphore>) -> JoinHandle<()> {
         let this = self.clone();
         let ver_con = this.verify_con.clone();
 
@@ -141,6 +144,7 @@ impl Node {
         let service_node_addr = t.node_addr.unwrap();
         let log = t.log.unwrap();
 
+        let permit = sem.clone().acquire_owned().await.unwrap();
         tokio::spawn(async move {
             let Service::ResultSubmit {
                 id,
@@ -154,6 +158,7 @@ impl Node {
             if !exists {
                 this.reqs.write().await.insert(req_id, true);
             } else {
+                drop(permit);
                 return;
             }
 
@@ -170,6 +175,7 @@ impl Node {
                         "parse data node url error: {}, service: {}, request: {}",
                         e, &service_name, id
                     );
+                    drop(permit);
                     return;
                 }
                 _ => {}
@@ -177,6 +183,7 @@ impl Node {
 
             let report = this.fetch_report(reportHash, &data_node_url).await;
             if report == "".to_owned() {
+                drop(permit);
                 return;
             }
 
@@ -201,16 +208,23 @@ impl Node {
                 ver_con.vote(this.verifier_id, req_id, res == 1).await;
                 info!("voting ends");
             }
+            drop(permit);
         })
     }
 
-    fn run_verify_timeout_task(self: Arc<Self>, t: Task) -> JoinHandle<()> {
+    async fn run_verify_timeout_task(
+        self: Arc<Self>,
+        t: Task,
+        sem: Arc<Semaphore>,
+    ) -> JoinHandle<()> {
         let this = self.clone();
         let ver_con = this.verify_con.clone();
 
         let id = t.id.unwrap();
         let service_name = t.name;
         let service_index = t.index;
+
+        let permit = sem.clone().acquire_owned().await.unwrap();
         tokio::spawn(async move {
             let service_timeout = this.service_timeout;
             info!(
@@ -227,6 +241,7 @@ impl Node {
                 );
                 ver_con.vote(this.verifier_id, req_id, false).await;
             }
+            drop(permit);
         })
     }
 
@@ -270,7 +285,7 @@ impl Node {
         q.push_back(tsk);
     }
 
-    async fn process_queue(self: Arc<Self>) -> Option<JoinHandle<()>> {
+    async fn process_queue(self: Arc<Self>, sem: Arc<Semaphore>) -> Option<JoinHandle<()>> {
         let tsk = {
             let mut q = self.tasks.lock().await;
             q.pop_front()
@@ -284,9 +299,9 @@ impl Node {
         };
 
         if raw_tsk.tsk_type == 0 {
-            Some(self.run_verify_task(raw_tsk))
+            Some(self.run_verify_task(raw_tsk, sem).await)
         } else {
-            Some(self.run_verify_timeout_task(raw_tsk))
+            Some(self.run_verify_timeout_task(raw_tsk, sem).await)
         }
     }
 
@@ -328,6 +343,8 @@ impl Node {
     }
 
     async fn queue_worker(self: Arc<Self>, mut rx: broadcast::Receiver<()>) {
+        let concurrent_nr = self.concurrent_nr;
+        let sem = Arc::new(Semaphore::new(concurrent_nr));
         let mut verify_tsks = Vec::<JoinHandle<()>>::new();
         loop {
             tokio::select! {
@@ -338,7 +355,7 @@ impl Node {
                     }
                     break;
                 }
-                handle = self.clone().process_queue() => {
+                handle = self.clone().process_queue(sem.clone()) => {
                     if handle.is_some() {
                         verify_tsks.push(handle.unwrap());
                     }
