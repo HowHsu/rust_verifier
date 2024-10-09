@@ -1,7 +1,7 @@
 use crate::chain::{
     node::ServiceNodeCall,
     service::{Service, ServiceCall},
-    utils::{FP, WP},
+    utils::FP,
     verify::VerifyCon,
 };
 use crate::s3::data_node::anonymous_get_report;
@@ -52,8 +52,6 @@ pub struct Node {
     service_node_call: ServiceNodeCall,
     verify_con: VerifyCon,
     http_provider: FP,
-    #[allow(unused)]
-    ws_provider: WP,
     services: ServiceMap,
     reqs: ReqMap,
     service_timeout: u64,
@@ -70,7 +68,6 @@ impl Node {
         service_call: ServiceCall,
         service_node_call: ServiceNodeCall,
         http_provider: FP,
-        ws_provider: WP,
         service_timeout: u64,
         scan_block_interval: u64,
         data_node_con_addr: String,
@@ -82,7 +79,6 @@ impl Node {
             service_call,
             service_node_call,
             http_provider,
-            ws_provider,
             services: init_services(),
             reqs: Arc::new(RwLock::new(HashMap::new())),
             service_timeout,

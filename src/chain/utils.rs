@@ -4,9 +4,8 @@ use alloy::{
     primitives::U256,
     providers::{
         fillers::{ChainIdFiller, FillProvider, GasFiller, JoinFill, NonceFiller, WalletFiller},
-        Identity, ProviderBuilder, RootProvider, WsConnect,
+        Identity, ProviderBuilder, RootProvider,
     },
-    pubsub::PubSubFrontend,
     signers::local::PrivateKeySigner,
     transports::http::Http,
 };
@@ -19,7 +18,6 @@ type JF3 = JoinFill<JF2, ChainIdFiller>;
 type JF4 = JoinFill<JF3, WalletFiller<EthereumWallet>>;
 pub type HC = Http<Client>;
 type RP = RootProvider<HC>;
-pub type WP = RootProvider<PubSubFrontend>;
 pub type FP = FillProvider<JF4, RP, HC, Ethereum>;
 
 pub fn create_http_provider(seckey: String, http_url: &str) -> FP {
@@ -32,13 +30,6 @@ pub fn create_http_provider(seckey: String, http_url: &str) -> FP {
         .on_http(Url::parse(http_url).unwrap());
 
     http_provider
-}
-
-pub async fn create_ws_provider(ws_url: String) -> WP {
-    let ws = WsConnect::new(ws_url.clone());
-    let provider = ProviderBuilder::new().on_ws(ws).await.unwrap();
-
-    provider
 }
 
 pub async fn verify_verifier_id(

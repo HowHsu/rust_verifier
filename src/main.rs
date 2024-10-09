@@ -53,7 +53,6 @@ async fn main() {
     info!("concurrent number is: {}", concurrent_nr);
 
     let fp = utils::create_http_provider(seckey.clone(), chain_http_api_end.as_str());
-    let wp = utils::create_ws_provider(chain_ws_api_end).await;
     let service_call = ServiceCall::new(fp.clone());
     let service_node_call = ServiceNodeCall::new(fp.clone());
     let verify_con = VerifyCon::new(verify_contract_addr.as_str(), fp.clone());
@@ -109,7 +108,6 @@ async fn main() {
         service_call,
         service_node_call,
         fp,
-        wp,
         service_timeout,
         scan_block_interval,
         data_node_contract_addr,
