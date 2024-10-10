@@ -21,12 +21,21 @@ use minio::s3::http::BaseUrl;
 use std::collections::HashMap;
 use std::collections::VecDeque;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::{
     self,
     sync::{broadcast, Mutex, RwLock, Semaphore},
     task::JoinHandle,
     time::{sleep, Duration},
 };
+
+pub struct Req {
+    status: u8,
+    received_time: u128,
+    inference_done_time: u128,
+    pub vote_sent_time: u128,
+    pub vote_onchain_time: u128,
+}
 
 struct Task {
     tsk_type: u8,
@@ -39,7 +48,7 @@ struct Task {
 }
 
 type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn VerifiedService>>>>;
-type ReqMap = Arc<RwLock<HashMap<U256, bool>>>;
+pub type ReqMap = Arc<RwLock<HashMap<U256, Req>>>;
 type TaskQueue = Arc<Mutex<VecDeque<Task>>>;
 
 fn cal_req_id(index: usize, raw_id: U256) -> U256 {
@@ -144,14 +153,6 @@ impl Node {
         let permit = sem.clone().acquire_owned().await.unwrap();
         tokio::spawn(async move {
             let req_id = cal_req_id(service_index, id);
-            let exists = this.reqs.read().await.contains_key(&req_id);
-            if !exists {
-                this.reqs.write().await.insert(req_id, true);
-            } else {
-                drop(permit);
-                return;
-            }
-
             let service_nodeid = this.service_call.get_nodeid(service_addr, id).await;
             info!("service_nodeid: {}", service_nodeid);
 
@@ -194,9 +195,9 @@ impl Node {
 
             info!("verify res: {}", res);
             if res != 2 {
-                info!("voting starts");
-                ver_con.vote(this.verifier_id, req_id, res == 1).await;
-                info!("voting ends");
+                ver_con
+                    .vote(this.verifier_id, req_id, res == 1, this.reqs.clone())
+                    .await;
             }
             drop(permit);
         })
@@ -223,13 +224,15 @@ impl Node {
             );
             sleep(Duration::from_secs(service_timeout)).await;
             let req_id = cal_req_id(service_index, id);
-            let exists = this.reqs.read().await.contains_key(&req_id);
-            if !exists {
+            let req_status = this.reqs.read().await.get(&req_id).unwrap().status;
+            if req_status == 1 {
                 info!(
                     "timeout voting triggered! serive: {}, request id: {}",
                     &service_name, id
                 );
-                ver_con.vote(this.verifier_id, req_id, false).await;
+                ver_con
+                    .vote(this.verifier_id, req_id, false, this.reqs.clone())
+                    .await;
             }
             drop(permit);
         })
@@ -245,6 +248,33 @@ impl Node {
         node_addr: Address,
         report_hash: Option<FixedBytes<32>>,
     ) {
+        let req_id = cal_req_id(index, id);
+        {
+            let mut reqs = self.reqs.write().await;
+            if reqs.get(&req_id).is_none() {
+                reqs.insert(
+                    req_id,
+                    Req {
+                        status: 0,
+                        received_time: 0,
+                        inference_done_time: 0,
+                        vote_sent_time: 0,
+                        vote_onchain_time: 0,
+                    },
+                );
+            }
+            let req = reqs.get_mut(&req_id).unwrap();
+            if tsk_type <= req.status {
+                return;
+            }
+            req.status = tsk_type;
+            if tsk_type == 1 {
+                req.received_time = get_ms_timestamp();
+            } else {
+                req.inference_done_time = get_ms_timestamp();
+            }
+        }
+
         let mut q = self.tasks.lock().await;
         let tsk = Task {
             tsk_type,
@@ -271,7 +301,7 @@ impl Node {
             }
         };
 
-        if raw_tsk.tsk_type == 0 {
+        if raw_tsk.tsk_type == 2 {
             Some(self.run_verify_task(raw_tsk, sem).await)
         } else {
             Some(self.run_verify_timeout_task(raw_tsk, sem).await)
@@ -288,14 +318,11 @@ impl Node {
     ) {
         match log.topic0() {
             Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
-                let Service::ResultSubmit {
-                    id,
-                    reportHash,
-                    ..
-                } = log.log_decode().unwrap().inner.data;
+                let Service::ResultSubmit { id, reportHash, .. } =
+                    log.log_decode().unwrap().inner.data;
 
                 self.add_task(
-                    0,
+                    2,
                     id,
                     service_index,
                     service_name.to_owned(),
@@ -307,25 +334,16 @@ impl Node {
             }
             Some(&Service::RequestSubmit::SIGNATURE_HASH) => {
                 let Service::RequestSubmit { id, timestamp } = log.log_decode().unwrap().inner.data;
-                info!(
-                    "RequestSubmit event: service: {}, reqId: {}, timestamp: {}",
-                    &service_name, id, timestamp
-                );
-                let req_id = cal_req_id(service_index, id);
-                info!("request id after service index merge: {}", req_id);
-                let exists = self.clone().reqs.read().await.contains_key(&req_id);
-                if !exists {
-                    self.add_task(
-                        1,
-                        id,
-                        service_index,
-                        service_name.to_owned(),
-                        service_addr.to_owned(),
-                        service_node_addr.to_owned(),
-                        None,
-                    )
-                    .await;
-                }
+                self.add_task(
+                    1,
+                    id,
+                    service_index,
+                    service_name.to_owned(),
+                    service_addr.to_owned(),
+                    service_node_addr.to_owned(),
+                    None,
+                )
+                .await;
             }
             _ => (),
         }
@@ -460,4 +478,15 @@ async fn get_latest_block_number(fp: &FP) -> Option<u64> {
             None
         }
     }
+}
+
+pub fn get_ms_timestamp() -> u128 {
+    let now = SystemTime::now();
+    // Calculate the time in milliseconds since the UNIX_EPOCH
+    let millis_since_epoch = now
+        .duration_since(UNIX_EPOCH)
+        .expect("Time went backwards")
+        .as_millis();
+
+    millis_since_epoch
 }

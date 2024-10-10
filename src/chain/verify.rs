@@ -1,4 +1,5 @@
 use super::utils::{FP, HC};
+use crate::node::{get_ms_timestamp, ReqMap};
 use alloy::{
     contract::Error,
     primitives::{Address, U256},
@@ -6,6 +7,8 @@ use alloy::{
     sol_types::{private, SolType},
     transports::TransportError,
 };
+use log::*;
+use tokio::time::{sleep, Duration};
 
 sol!(
     #[allow(missing_docs)]
@@ -15,8 +18,6 @@ sol!(
 );
 
 use crate::chain::verify::Verify::VerifyInstance;
-use log::*;
-use tokio::time::{sleep, Duration};
 
 type VerifyContract = VerifyInstance<HC, FP>;
 
@@ -51,14 +52,27 @@ impl VerifyCon {
         ser_addrs
     }
 
-    pub async fn vote(&self, ver_id: U256, req_id: U256, res: bool) {
+    pub async fn vote(&self, ver_id: U256, req_id: U256, res: bool, reqs: ReqMap) {
         let call_builder = self.contract.vote(ver_id, req_id, res).gas(1000000);
-        let pending_tx;
         loop {
             match call_builder.send().await {
                 Ok(tx) => {
-                    pending_tx = tx;
-                    break;
+                    {
+                        let mut wreqs = reqs.write().await;
+                        let req = wreqs.get_mut(&req_id).unwrap();
+                        req.vote_sent_time = get_ms_timestamp();
+                    }
+
+                    let receipt = tx.get_receipt().await;
+
+                    {
+                        let mut wreqs = reqs.write().await;
+                        let req = wreqs.get_mut(&req_id).unwrap();
+                        req.vote_onchain_time = get_ms_timestamp();
+                    }
+
+                    info!("vote tx receipt: {:?}", receipt);
+                    return;
                 }
                 Err(e) => match e {
                     Error::TransportError(TransportError::ErrorResp(ref error_payload)) => {
@@ -78,7 +92,5 @@ impl VerifyCon {
                 },
             }
         }
-        let receipt = pending_tx.get_receipt().await;
-        info!("vote tx receipt: {:?}", receipt);
     }
 }
