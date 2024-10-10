@@ -30,12 +30,12 @@ use tokio::{
 
 struct Task {
     tsk_type: u8,
-    id: Option<U256>,
-    name: String,
+    id: U256,
     index: usize,
-    addr: Option<Address>,
-    node_addr: Option<Address>,
-    log: Option<Log>,
+    name: String,
+    addr: Address,
+    node_addr: Address,
+    report_hash: Option<FixedBytes<32>>,
 }
 
 type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn VerifiedService>>>>;
@@ -134,21 +134,15 @@ impl Node {
         let this = self.clone();
         let ver_con = this.verify_con.clone();
 
+        let id = t.id;
         let service_name = t.name;
         let service_index = t.index;
-        let service_addr = t.addr.unwrap();
-        let service_node_addr = t.node_addr.unwrap();
-        let log = t.log.unwrap();
+        let service_addr = t.addr;
+        let service_node_addr = t.node_addr;
+        let report_hash = t.report_hash.unwrap();
 
         let permit = sem.clone().acquire_owned().await.unwrap();
         tokio::spawn(async move {
-            let Service::ResultSubmit {
-                id,
-                reportHash,
-                timestamp,
-                ..
-            } = log.log_decode().unwrap().inner.data;
-            info!("[spwan work]: ResultSubmit event: service: {}, reqId: {}, reportHash: {}, timestamp: {}", &service_name, id, reportHash, timestamp);
             let req_id = cal_req_id(service_index, id);
             let exists = this.reqs.read().await.contains_key(&req_id);
             if !exists {
@@ -177,7 +171,7 @@ impl Node {
                 _ => {}
             };
 
-            let report = this.fetch_report(reportHash, &data_node_url).await;
+            let report = this.fetch_report(report_hash, &data_node_url).await;
             if report == "".to_owned() {
                 drop(permit);
                 return;
@@ -216,7 +210,7 @@ impl Node {
         let this = self.clone();
         let ver_con = this.verify_con.clone();
 
-        let id = t.id.unwrap();
+        let id = t.id;
         let service_name = t.name;
         let service_index = t.index;
 
@@ -241,42 +235,25 @@ impl Node {
         })
     }
 
-    async fn add_verify_task(
+    async fn add_task(
         self: Arc<Self>,
-        log: Log,
-        service_name: String,
-        service_index: usize,
-        service_addr: Address,
-        service_node_addr: Address,
-    ) {
-        let mut q = self.tasks.lock().await;
-        let tsk = Task {
-            tsk_type: 0,
-            id: None,
-            name: service_name,
-            index: service_index,
-            addr: Some(service_addr),
-            node_addr: Some(service_node_addr),
-            log: Some(log),
-        };
-        q.push_back(tsk);
-    }
-
-    async fn add_verify_timeout_task(
-        self: Arc<Self>,
+        tsk_type: u8,
         id: U256,
-        service_index: usize,
-        service_name: String,
+        index: usize,
+        name: String,
+        addr: Address,
+        node_addr: Address,
+        report_hash: Option<FixedBytes<32>>,
     ) {
         let mut q = self.tasks.lock().await;
         let tsk = Task {
-            tsk_type: 1,
-            id: Some(id),
-            name: service_name,
-            index: service_index,
-            addr: None,
-            node_addr: None,
-            log: None,
+            tsk_type,
+            id,
+            name,
+            index,
+            addr,
+            node_addr,
+            report_hash,
         };
         q.push_back(tsk);
     }
@@ -311,12 +288,20 @@ impl Node {
     ) {
         match log.topic0() {
             Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
-                self.add_verify_task(
-                    log,
-                    service_name.to_owned(),
+                let Service::ResultSubmit {
+                    id,
+                    reportHash,
+                    ..
+                } = log.log_decode().unwrap().inner.data;
+
+                self.add_task(
+                    0,
+                    id,
                     service_index,
+                    service_name.to_owned(),
                     service_addr.to_owned(),
                     service_node_addr.to_owned(),
+                    Some(reportHash),
                 )
                 .await;
             }
@@ -330,8 +315,16 @@ impl Node {
                 info!("request id after service index merge: {}", req_id);
                 let exists = self.clone().reqs.read().await.contains_key(&req_id);
                 if !exists {
-                    self.add_verify_timeout_task(id, service_index, service_name.to_owned())
-                        .await;
+                    self.add_task(
+                        1,
+                        id,
+                        service_index,
+                        service_name.to_owned(),
+                        service_addr.to_owned(),
+                        service_node_addr.to_owned(),
+                        None,
+                    )
+                    .await;
                 }
             }
             _ => (),
