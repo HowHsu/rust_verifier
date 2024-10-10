@@ -72,6 +72,7 @@ impl VerifyCon {
                     }
 
                     info!("vote tx receipt: {:?}", receipt);
+                    cal_latency(req_id, reqs.clone()).await;
                     return;
                 }
                 Err(e) => match e {
@@ -93,4 +94,23 @@ impl VerifyCon {
             }
         }
     }
+}
+
+async fn cal_latency(req_id: U256, reqs: ReqMap) {
+    let (rt, it, vst, vot) = {
+        let wreqs = reqs.read().await;
+        let req = wreqs.get(&req_id).unwrap();
+        (
+            req.received_time,
+            req.inference_done_time,
+            req.vote_sent_time,
+            req.vote_onchain_time,
+        )
+    };
+
+    info!("latency of request: {}", req_id);
+    info!("\trequest onchain --> inference done: {} ms", it - rt);
+    info!("\tinference done --> vote sent: {} ms", vst - it);
+    info!("\tvote sent --> vote onchain: {} ms", vot - vst);
+    info!("\ttotal latency: {} ms", vot - rt);
 }

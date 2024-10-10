@@ -31,8 +31,8 @@ use tokio::{
 
 pub struct Req {
     status: u8,
-    received_time: u128,
-    inference_done_time: u128,
+    pub received_time: u128,
+    pub inference_done_time: u128,
     pub vote_sent_time: u128,
     pub vote_onchain_time: u128,
 }
