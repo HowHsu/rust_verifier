@@ -248,6 +248,7 @@ impl Node {
         node_addr: Address,
         report_hash: Option<FixedBytes<32>>,
     ) {
+        info!("add task: type: {}, id: {}, index: {}", tsk_type, id, index);
         let req_id = cal_req_id(index, id);
         {
             let mut reqs = self.reqs.write().await;
@@ -301,6 +302,10 @@ impl Node {
             }
         };
 
+        info!(
+            "process task: type: {}, id: {}, index: {}",
+            raw_tsk.tsk_type, raw_tsk.id, raw_tsk.index
+        );
         if raw_tsk.tsk_type == 2 {
             Some(self.run_verify_task(raw_tsk, sem).await)
         } else {
@@ -434,7 +439,6 @@ impl Node {
                         if logs.is_empty() {
                             continue;
                         }
-                        info!("found specific logs in block {}", bnr);
                         for log in logs {
                             let self4 = self3.clone();
                             self4
@@ -452,7 +456,9 @@ impl Node {
                     if latest_block - 7 > next_block {
                         next_block = latest_block - 7;
                     }
-                    sleep(Duration::from_secs(self3.scan_block_interval)).await;
+                    if self3.scan_block_interval != 0 {
+                        sleep(Duration::from_secs(self3.scan_block_interval)).await;
+                    }
                 }
                 _ = rx.recv().await;
             });
