@@ -18,8 +18,8 @@ use anyhow::Result;
 use futures::future::join_all;
 use log::*;
 use minio::s3::http::BaseUrl;
-use std::collections::HashMap;
 use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::{
@@ -315,11 +315,18 @@ impl Node {
         service_name: &str,
         service_addr: &Address,
         service_node_addr: &Address,
+        rcv_reqs: &mut HashSet<(U256, u8)>,
     ) {
         match log.topic0() {
             Some(&Service::ResultSubmit::SIGNATURE_HASH) => {
                 let Service::ResultSubmit { id, reportHash, .. } =
                     log.log_decode().unwrap().inner.data;
+
+                if rcv_reqs.get(&(id, 2)).is_none() {
+                    rcv_reqs.insert((id, 2));
+                } else {
+                    return;
+                }
 
                 self.add_task(
                     2,
@@ -334,6 +341,13 @@ impl Node {
             }
             Some(&Service::RequestSubmit::SIGNATURE_HASH) => {
                 let Service::RequestSubmit { id, timestamp } = log.log_decode().unwrap().inner.data;
+
+                if rcv_reqs.get(&(id, 1)).is_none() {
+                    rcv_reqs.insert((id, 1));
+                } else {
+                    return;
+                }
+
                 self.add_task(
                     1,
                     id,
@@ -398,6 +412,7 @@ impl Node {
 
             let listen_handle = tokio::spawn(async move {
                 let service_index = i;
+                let mut rcv_reqs: HashSet<(U256, u8)> = HashSet::new();
 
                 let filter = Filter::new().address(service_addr);
                 let mut next_block = match get_latest_block_number(&provider_copy).await {
@@ -429,6 +444,7 @@ impl Node {
                                     &service_name,
                                     &service_addr,
                                     &service_node_addr,
+                                    &mut rcv_reqs,
                                 )
                                 .await;
                         }
