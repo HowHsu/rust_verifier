@@ -141,7 +141,6 @@ impl Node {
 
     async fn run_verify_task(self: Arc<Self>, t: Task, sem: Arc<Semaphore>) -> JoinHandle<()> {
         let this = self.clone();
-        let ver_con = this.verify_con.clone();
 
         let id = t.id;
         let service_name = t.name;
@@ -152,6 +151,7 @@ impl Node {
 
         let permit = sem.clone().acquire_owned().await.unwrap();
         tokio::spawn(async move {
+            let ver_con = &(this.verify_con);
             let req_id = cal_req_id(service_index, id);
             let service_nodeid = this.service_call.get_nodeid(service_addr, id).await;
             info!("service_nodeid: {}", service_nodeid);
@@ -209,7 +209,6 @@ impl Node {
         sem: Arc<Semaphore>,
     ) -> JoinHandle<()> {
         let this = self.clone();
-        let ver_con = this.verify_con.clone();
 
         let id = t.id;
         let service_name = t.name;
@@ -217,6 +216,7 @@ impl Node {
 
         let permit = sem.clone().acquire_owned().await.unwrap();
         tokio::spawn(async move {
+            let ver_con = &(this.verify_con);
             let service_timeout = this.service_timeout;
             info!(
                 "spwan a work to handle timeout: service: {}, request id: {}",
