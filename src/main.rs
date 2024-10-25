@@ -2,6 +2,7 @@ mod chain;
 mod node;
 mod s3;
 mod services;
+mod config;
 
 use alloy::primitives::U256;
 use chain::{node::ServiceNodeCall, service::ServiceCall, utils, verify::VerifyCon};
@@ -10,10 +11,11 @@ use log::*;
 use node::Node;
 use std::env;
 use std::sync::Arc;
+use config::{Config, Network};
 
 #[tokio::main]
 async fn main() {
-    env_logger::init();
+     env_logger::init();
 
     let chain_http_api_end = env::var("AIZEL_CHAIN_HTTP_API_END").unwrap();
     let chain_ws_api_end = env::var("AIZEL_CHAIN_WS_API_END").unwrap();
