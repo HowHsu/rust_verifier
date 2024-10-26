@@ -1,8 +1,9 @@
 {
     "networks": [
         {
-			"enabled": true,
-            "verifier_id": 4,
+            "enabled": true,
+            "verifier_id": "4",
+            "verifier_name": "aizel_verifier0",
             "verifier_bio": "aizel_ver0",
             "verifier_url": "",
             "verifier_stake_amount": 100,
@@ -13,15 +14,16 @@
             "verifier_node_contract": "0xb10Df9F366C02ddBF203d20Ce6EfbDC454d8BC18",
 
             "service_timeout": 300,
-            "scan_block_interval": 3,
+            "scan_block_interval": 2,
             "concurrent_nr": 10000,
 
             "network_name": "aizel",
-            "http_api_end": ""
+            "http_api_end": "http://10.148.0.2:9946"
         },
         {
-			"enabled": true,
-            "verifier_id": 0,
+            "enabled": true,
+            "verifier_id": "0",
+            "verifier_name": "krest_verifier0",
             "verifier_bio": "krest_ver0",
             "verifier_url": "",
             "verifier_stake_amount": 100,
@@ -32,15 +34,16 @@
             "verifier_node_contract": "0x2663A3Aefa90b82558d428d5B496b7B87Bb70C4A",
 
             "service_timeout": 300,
-            "scan_block_interval": 3,
+            "scan_block_interval": 2,
             "concurrent_nr": 10000,
 
             "network_name": "krest",
             "http_api_end": "https://krest.api.onfinality.io/public"
         },
         {
-			"enabled": false,
-            "verifier_id": 0,
+            "enabled": false,
+            "verifier_id": "0",
+            "verifier_name": "peaq_verifier0",
             "verifier_bio": "peaq_ver0",
             "verifier_url": "",
             "verifier_stake_amount": 100,
@@ -51,7 +54,7 @@
             "verifier_node_contract": "0x31F4629a30791dE907704EC9DF85E9b209a4D2d3",
 
             "service_timeout": 300,
-            "scan_block_interval": 3,
+            "scan_block_interval": 2,
             "concurrent_nr": 10000,
 
             "network_name": "peaq",

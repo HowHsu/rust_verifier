@@ -27,9 +27,9 @@ pub struct VerifyCon {
 }
 
 impl VerifyCon {
-    pub fn new(contract_addr: &str, http_provider: FP) -> Self {
+    pub fn new(contract_addr: Address, http_provider: FP) -> Self {
         Self {
-            contract: Verify::new(contract_addr.parse().unwrap(), http_provider),
+            contract: Verify::new(contract_addr, http_provider),
         }
     }
 

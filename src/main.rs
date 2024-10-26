@@ -1,54 +1,44 @@
 mod chain;
+mod config;
 mod node;
 mod s3;
 mod services;
-mod config;
 
-use alloy::primitives::U256;
 use chain::{node::ServiceNodeCall, service::ServiceCall, utils, verify::VerifyCon};
+use config::Network;
 use env_logger;
 use log::*;
 use node::Node;
-use std::env;
 use std::sync::Arc;
-use config::{Config, Network};
+use std::thread;
+use tokio::runtime::Runtime;
 
-#[tokio::main]
-async fn main() {
-     env_logger::init();
-
-    let chain_http_api_end = env::var("AIZEL_CHAIN_HTTP_API_END").unwrap();
-    let chain_ws_api_end = env::var("AIZEL_CHAIN_WS_API_END").unwrap();
-    let service_timeout_str = env::var("AIZEL_SERVICE_TIMEOUT").unwrap();
-    let service_timeout = service_timeout_str.parse::<u64>().unwrap();
-    let scan_block_interval_str = env::var("AIZEL_SCAN_BLOCK_INTERVAL").unwrap();
-    let scan_block_interval = scan_block_interval_str.parse::<u64>().unwrap();
-    let verify_contract_addr = env::var("AIZEL_VERIFY_CONTRACT_ADDR").unwrap();
-    let verifier_node_contract_addr = env::var("AIZEL_VERIFIER_NODE_CONTRACT_ADDR").unwrap();
-    let data_node_contract_addr = env::var("AIZEL_DATA_NODE_CONTRACT_ADDR").unwrap();
-    let seckey = env::var("AIZEL_PRIVATE_KEY").unwrap();
-    let ver_id_str = env::var("AIZEL_VERIFIER_ID").unwrap();
-    let name = env::var("AIZEL_VERIFIER_NAME").unwrap();
-    let bio = env::var("AIZEL_VERIFIER_BIO").unwrap();
-    let url = env::var("AIZEL_VERIFIER_URL").unwrap();
-    let staking_amount_str = env::var("AIZEL_VERIFIER_STAKING_AMOUNT").unwrap();
-    let staking_amount = U256::from(staking_amount_str.parse::<u128>().unwrap());
-
-    let concurrent_nr_str = env::var("AIZEL_VERIFIER_CONCURRENT_NR").unwrap();
-    let concurrent_nr = concurrent_nr_str.parse::<usize>().unwrap();
+async fn network_handler(net: Network) {
+    let chain_http_api_end = net.http_api_end;
+    let service_timeout = net.service_timeout;
+    let scan_block_interval = net.scan_block_interval;
+    let verifier_contract = net.verifier_contract;
+    let verifier_node_contract = net.verifier_node_contract;
+    let data_node_contract = net.data_node_contract;
+    let seckey = net.verifier_seckey;
+    let verifier_id_str = net.verifier_id;
+    let name = net.verifier_name;
+    let bio = net.verifier_bio;
+    let url = net.verifier_url;
+    let staking_amount = net.verifier_stake_amount;
+    let concurrent_nr = net.concurrent_nr;
 
     info!("blockchain http api end: {}", chain_http_api_end);
-    info!("blockchain websocket api end: {}", chain_ws_api_end);
     info!("service timeout: {}", service_timeout);
     info!("contract addresses:");
-    info!("\tverify contract address: {}", verify_contract_addr);
+    info!("\tverify contract address: {}", verifier_contract);
     info!(
         "\tverifier node contract address: {}",
-        verifier_node_contract_addr
+        verifier_node_contract
     );
     info!(
         "verifier id: {}, name: {}, bio: {}, url: {}, staking amount: {}",
-        ver_id_str, name, bio, url, staking_amount
+        verifier_id_str, name, bio, url, staking_amount
     );
     info!("seckey: {}", seckey);
 
@@ -57,13 +47,13 @@ async fn main() {
     let fp = utils::create_http_provider(seckey.clone(), chain_http_api_end.as_str());
     let service_call = ServiceCall::new(fp.clone());
     let service_node_call = ServiceNodeCall::new(fp.clone());
-    let verify_con = VerifyCon::new(verify_contract_addr.as_str(), fp.clone());
+    let verify_con = VerifyCon::new(verifier_contract, fp.clone());
 
-    let ver_id = if ver_id_str == "".to_owned() {
+    let verifier_id = if verifier_id_str == "".to_owned() {
         info!("verifier id is not provided, start registering this node!");
         match utils::register_verifier_node(
             service_node_call.clone(),
-            verifier_node_contract_addr,
+            verifier_node_contract,
             name,
             bio,
             url,
@@ -79,11 +69,11 @@ async fn main() {
         }
     } else {
         info!("verifier id is provided, start verifying it!");
-        let (valid, w_ver_id) = utils::verify_verifier_id(
-            ver_id_str,
+        let (valid, w_verifier_id) = utils::verify_verifier_id(
+            verifier_id_str,
             seckey,
             service_node_call.clone(),
-            verifier_node_contract_addr.clone(),
+            verifier_node_contract.clone(),
         )
         .await;
         if !valid {
@@ -91,28 +81,28 @@ async fn main() {
             return;
         }
 
-        let ver_id = w_ver_id.unwrap();
+        let verifier_id = w_verifier_id.unwrap();
         let active = service_node_call
-            .is_active(verifier_node_contract_addr.parse().unwrap(), ver_id)
+            .is_active(verifier_node_contract, verifier_id)
             .await;
         if !active {
             error!("inactive node!");
             return;
         }
 
-        ver_id
+        verifier_id
     };
 
-    info!("verifier id is: {}", ver_id);
+    info!("verifier id is: {}", verifier_id);
     let verifier_node = Arc::new(Node::new(
-        ver_id,
+        verifier_id,
         verify_con,
         service_call,
         service_node_call,
         fp,
         service_timeout,
         scan_block_interval,
-        data_node_contract_addr,
+        data_node_contract,
         concurrent_nr,
     ));
 
@@ -123,6 +113,40 @@ async fn main() {
         Err(e) => {
             error!("error quiting: {}", e);
         }
+    }
+
+    return;
+}
+
+fn main() {
+    env_logger::init();
+
+    let mut handles = vec![];
+
+    let networks = match config::load_config() {
+        Ok(config) => config.networks,
+        Err(e) => {
+            error!("load config error: {}", e);
+            return;
+        }
+    };
+
+    for network in networks {
+        if network.enabled == false {
+            continue;
+        }
+        let handle = thread::spawn(move || {
+            let rt = Runtime::new().expect("Failed to create runtime");
+            rt.block_on(async move {
+                network_handler(network).await;
+            });
+        });
+        handles.push(handle);
+    }
+
+    // Wait for all threads to complete
+    for handle in handles {
+        handle.join().unwrap();
     }
 
     return;

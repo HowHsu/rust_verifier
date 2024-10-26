@@ -1,28 +1,29 @@
+use alloy::primitives::{Address, U256};
 use serde::{Deserialize, Serialize};
-use alloy::primitives::{U256, Address};
 use std::fs;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Network {
-	enabled: bool,
-    id: U256,
-    bio: String,
-    url: String,
-    stake_amount: U256,
-    seckey: String,
-    verifier_contract: Address,
-    data_node_contract: Address,
-    verifier_node_contract: Address,
-    service_timeout: u32,
-    scan_block_interval: u32,
-    concurrent_nr: u32,
-    network_name: String,
-    http_api_end: String,
+    pub enabled: bool,
+    pub verifier_id: String,
+    pub verifier_name: String,
+    pub verifier_bio: String,
+    pub verifier_url: String,
+    pub verifier_stake_amount: U256,
+    pub verifier_seckey: String,
+    pub verifier_contract: Address,
+    pub data_node_contract: Address,
+    pub verifier_node_contract: Address,
+    pub service_timeout: u64,
+    pub scan_block_interval: u64,
+    pub concurrent_nr: usize,
+    pub network_name: String,
+    pub http_api_end: String,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Config {
-    networks: Vec<Network>,
+    pub networks: Vec<Network>,
 }
 
 pub fn load_config() -> Result<Config, Box<dyn std::error::Error>> {
@@ -31,4 +32,3 @@ pub fn load_config() -> Result<Config, Box<dyn std::error::Error>> {
 
     Ok(config)
 }
-

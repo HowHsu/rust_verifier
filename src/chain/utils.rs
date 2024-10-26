@@ -1,7 +1,7 @@
 use super::node::ServiceNodeCall;
 use alloy::{
     network::{Ethereum, EthereumWallet},
-    primitives::U256,
+    primitives::{Address, U256},
     providers::{
         fillers::{ChainIdFiller, FillProvider, GasFiller, JoinFill, NonceFiller, WalletFiller},
         Identity, ProviderBuilder, RootProvider,
@@ -33,20 +33,16 @@ pub fn create_http_provider(seckey: String, http_url: &str) -> FP {
 }
 
 pub async fn verify_verifier_id(
-    ver_id_str: String,
+    verifier_id_str: String,
     seckey: String,
     service_node_call: ServiceNodeCall,
-    verifier_node_contract_addr: String,
+    verifier_node_contract_addr: Address,
 ) -> (bool, Option<U256>) {
-    let verifier_id = U256::from(ver_id_str.parse::<u128>().unwrap());
+    let verifier_id = U256::from(verifier_id_str.parse::<u128>().unwrap());
     let signer: PrivateKeySigner = seckey.parse().unwrap();
     let owner_addr = signer.address();
     let addr_valid = service_node_call
-        .is_nodeid_valid(
-            verifier_node_contract_addr.parse().unwrap(),
-            verifier_id,
-            owner_addr,
-        )
+        .is_nodeid_valid(verifier_node_contract_addr, verifier_id, owner_addr)
         .await;
 
     if addr_valid {
@@ -58,19 +54,13 @@ pub async fn verify_verifier_id(
 
 pub async fn register_verifier_node(
     service_node_call: ServiceNodeCall,
-    ver_node_contract_addr: String,
+    ver_node_contract_addr: Address,
     name: String,
     bio: String,
     url: String,
     value: U256,
 ) -> Result<U256> {
     service_node_call
-        .register(
-            ver_node_contract_addr.parse().unwrap(),
-            name,
-            bio,
-            url,
-            value,
-        )
+        .register(ver_node_contract_addr, name, bio, url, value)
         .await
 }

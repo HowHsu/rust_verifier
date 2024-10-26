@@ -65,7 +65,7 @@ pub struct Node {
     reqs: ReqMap,
     service_timeout: u64,
     scan_block_interval: u64,
-    data_node_con_addr: String,
+    data_node_con: Address,
     tasks: TaskQueue,
     concurrent_nr: usize,
 }
@@ -79,7 +79,7 @@ impl Node {
         http_provider: FP,
         service_timeout: u64,
         scan_block_interval: u64,
-        data_node_con_addr: String,
+        data_node_con: Address,
         concurrent_nr: usize,
     ) -> Self {
         Self {
@@ -92,7 +92,7 @@ impl Node {
             reqs: Arc::new(RwLock::new(HashMap::new())),
             service_timeout,
             scan_block_interval,
-            data_node_con_addr,
+            data_node_con,
             tasks: Arc::new(Mutex::new(VecDeque::new())),
             concurrent_nr,
         }
@@ -106,7 +106,7 @@ impl Node {
         info!("data_nodeid: {}", data_nodeid);
         let data_node_url = self
             .service_node_call
-            .get_url(self.data_node_con_addr.parse().unwrap(), data_nodeid)
+            .get_url(self.data_node_con, data_nodeid)
             .await;
         info!("data_node_url: {}", data_node_url);
 
