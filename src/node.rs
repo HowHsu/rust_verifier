@@ -392,15 +392,12 @@ impl Node {
 
     async fn run_verify_service(self: Arc<Self>, tx: broadcast::Sender<()>) -> Vec<JoinHandle<()>> {
         info!("begin verify service");
-        let ver_con = self.verify_con.clone();
-        let provider = &self.http_provider;
-        let ser_addrs = ver_con.get_all_service_addr_and_name().await;
+        let ser_addrs = self.verify_con.get_all_service_addr_and_name().await;
         let mut queue_tsks = Vec::<JoinHandle<()>>::new();
 
         for (i, ser) in ser_addrs.iter().enumerate() {
             let self2 = self.clone();
             let self3 = self.clone();
-            let provider_copy = provider.clone();
             let mut rx = tx.subscribe();
             let rx2 = tx.subscribe();
             let service_name = ser.0.clone();
@@ -416,17 +413,18 @@ impl Node {
             queue_tsks.push(worker_handle);
 
             let listen_handle = tokio::spawn(async move {
+                let provider = &self3.http_provider;
                 let service_index = i;
                 let mut rcv_reqs: HashSet<(U256, u8)> = HashSet::new();
 
                 let filter = Filter::new().address(service_addr);
-                let mut next_block = match get_latest_block_number(&provider_copy).await {
+                let mut next_block = match get_latest_block_number(provider).await {
                     Some(nr) => nr,
                     None => return,
                 };
 
                 loop {
-                    let latest_block = match get_latest_block_number(&provider_copy).await {
+                    let latest_block = match get_latest_block_number(provider).await {
                         Some(nr) => nr,
                         None => {
                             break;
@@ -435,7 +433,7 @@ impl Node {
 
                     for bnr in next_block..=latest_block - 8 {
                         let filter2 = filter.clone().from_block(bnr);
-                        let logs = provider_copy.get_logs(&filter2).await.unwrap();
+                        let logs = provider.get_logs(&filter2).await.unwrap();
                         if logs.is_empty() {
                             continue;
                         }
