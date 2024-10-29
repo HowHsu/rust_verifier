@@ -433,7 +433,19 @@ impl Node {
 
                     for bnr in next_block..=latest_block - 8 {
                         let filter2 = filter.clone().from_block(bnr);
-                        let logs = provider.get_logs(&filter2).await.unwrap();
+                        let logs;
+                        loop {
+                            match provider.get_logs(&filter2).await {
+                                Ok(filtered_logs) => {
+                                    logs = filtered_logs;
+                                    break;
+                                }
+                                _ => {
+                                    sleep(Duration::from_millis(100)).await;
+                                }
+                            }
+                        }
+
                         if logs.is_empty() {
                             continue;
                         }
