@@ -3,6 +3,7 @@ mod config;
 mod node;
 mod s3;
 mod services;
+mod vote;
 
 use chain::{node::ServiceNodeCall, service::ServiceCall, utils, verify::VerifyCon};
 use config::Network;

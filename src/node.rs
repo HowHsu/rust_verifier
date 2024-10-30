@@ -8,6 +8,7 @@ use crate::s3::data_node::anonymous_get_report;
 #[allow(unused_imports)]
 use crate::s3::data_node::DataNode;
 use crate::services::{init_services, service::Service as VerifiedService};
+use crate::vote;
 use alloy::{
     primitives::{Address, FixedBytes, U256},
     providers::Provider,
@@ -405,6 +406,7 @@ impl Node {
         for (i, ser) in ser_addrs.iter().enumerate() {
             let self2 = self.clone();
             let self3 = self.clone();
+            let self5 = self.clone();
             let mut rx = tx.subscribe();
             let rx2 = tx.subscribe();
             let service_name = ser.0.clone();
@@ -414,6 +416,20 @@ impl Node {
                 "service registered: name: {}, addr: {}, node_addr: {}",
                 &service_name, &service_addr, &service_node_addr
             );
+
+            if self2.aggregation == true {
+                let vote_listen_handle = tokio::spawn(async move {
+                    match vote::listen_loop(self5).await {
+                        Ok(()) => {}
+                        Err(e) => {
+                            error!("failed to create vote listen loop: {}", e);
+                            panic!("failed to create vote listen loop: {}", e);
+                        }
+                    }
+                });
+                queue_tsks.push(vote_listen_handle);
+            }
+
             let worker_handle = tokio::spawn(async move {
                 self2.queue_worker(rx2).await;
             });
