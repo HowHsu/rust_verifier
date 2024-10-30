@@ -418,33 +418,14 @@ impl Node {
                 let mut rcv_reqs: HashSet<(U256, u8)> = HashSet::new();
 
                 let filter = Filter::new().address(service_addr);
-                let mut next_block = match get_latest_block_number(provider).await {
-                    Some(nr) => nr,
-                    None => return,
-                };
+                let mut next_block = get_latest_block_number(provider).await;
 
                 loop {
-                    let latest_block = match get_latest_block_number(provider).await {
-                        Some(nr) => nr,
-                        None => {
-                            break;
-                        }
-                    };
+                    let latest_block = get_latest_block_number(provider).await;
 
                     for bnr in next_block..=latest_block - 8 {
                         let filter2 = filter.clone().from_block(bnr);
-                        let logs;
-                        loop {
-                            match provider.get_logs(&filter2).await {
-                                Ok(filtered_logs) => {
-                                    logs = filtered_logs;
-                                    break;
-                                }
-                                _ => {
-                                    sleep(Duration::from_millis(100)).await;
-                                }
-                            }
-                        }
+                        let logs = get_logs(provider, filter2).await;
 
                         if logs.is_empty() {
                             continue;
@@ -502,14 +483,42 @@ impl Node {
     }
 }
 
-async fn get_latest_block_number(fp: &FP) -> Option<u64> {
-    match fp.get_block_number().await {
-        Ok(nr) => Some(nr),
-        Err(e) => {
-            error!("get latest block number error: {}", e);
-            None
+async fn get_latest_block_number(fp: &FP) -> u64 {
+    let bnr;
+    loop {
+        match fp.get_block_number().await {
+            Ok(nr) => {
+                bnr = nr;
+                break;
+            }
+            Err(e) => {
+                error!("get latest block number error: {}", e);
+                sleep(Duration::from_millis(100)).await;
+                continue;
+            }
         }
     }
+
+    bnr
+}
+
+async fn get_logs(fp: &FP, flt: Filter) -> Vec<Log> {
+    let logs;
+    loop {
+        match fp.get_logs(&flt).await {
+            Ok(filtered_logs) => {
+                logs = filtered_logs;
+                break;
+            }
+            Err(e) => {
+                error!("get_logs error: {}", e);
+                sleep(Duration::from_millis(100)).await;
+                continue;
+            }
+        }
+    }
+
+    logs
 }
 
 pub fn get_ms_timestamp() -> u128 {
