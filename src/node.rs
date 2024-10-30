@@ -421,6 +421,13 @@ impl Node {
                 let mut next_block = get_latest_block_number(provider).await;
 
                 loop {
+                    match rx.try_recv() {
+                        Err(broadcast::error::TryRecvError::Empty) => {}
+                        _ => {
+                            break;
+                        }
+                    }
+
                     let latest_block = get_latest_block_number(provider).await;
 
                     for bnr in next_block..=latest_block - 8 {
@@ -451,7 +458,6 @@ impl Node {
                         sleep(Duration::from_secs(self3.scan_block_interval)).await;
                     }
                 }
-                _ = rx.recv().await;
             });
 
             queue_tsks.push(listen_handle);
