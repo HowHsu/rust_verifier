@@ -5,6 +5,7 @@ mod s3;
 mod services;
 mod vote;
 
+use alloy::signers::local::PrivateKeySigner;
 use chain::{node::ServiceNodeCall, service::ServiceCall, utils, verify::VerifyCon};
 use config::Network;
 use env_logger;
@@ -29,6 +30,7 @@ async fn network_handler(net: Network) {
     let staking_amount = net.verifier_stake_amount;
     let concurrent_nr = net.concurrent_nr;
     let aggregation = net.aggregation;
+    let signer: PrivateKeySigner = seckey.parse().unwrap();
 
     info!("blockchain http api end: {}", chain_http_api_end);
     info!("service timeout: {}", service_timeout);
@@ -108,6 +110,7 @@ async fn network_handler(net: Network) {
         data_node_contract,
         concurrent_nr,
         aggregation,
+        signer,
     ));
 
     match verifier_node.run().await {

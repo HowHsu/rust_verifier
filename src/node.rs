@@ -13,6 +13,7 @@ use alloy::{
     primitives::{Address, FixedBytes, U256},
     providers::Provider,
     rpc::types::{Filter, Log},
+    signers::local::PrivateKeySigner,
     sol_types::SolEvent,
 };
 use anyhow::Result;
@@ -70,6 +71,7 @@ pub struct Node {
     tasks: TaskQueue,
     concurrent_nr: usize,
     aggregation: bool,
+    signer: PrivateKeySigner,
 }
 
 impl Node {
@@ -84,6 +86,7 @@ impl Node {
         data_node_con: Address,
         concurrent_nr: usize,
         aggregation: bool,
+        signer: PrivateKeySigner,
     ) -> Self {
         Self {
             verifier_id,
@@ -99,6 +102,7 @@ impl Node {
             tasks: Arc::new(Mutex::new(VecDeque::new())),
             concurrent_nr,
             aggregation,
+            signer,
         }
     }
 
