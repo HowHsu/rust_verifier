@@ -18,7 +18,8 @@
             "concurrent_nr": 10000,
 
             "network_name": "aizel",
-            "http_api_end": "http://10.148.0.2:9946"
+            "http_api_end": "http://10.148.0.2:9946",
+			"aggregation": false
         },
         {
             "enabled": true,
@@ -38,7 +39,8 @@
             "concurrent_nr": 10000,
 
             "network_name": "krest",
-            "http_api_end": "https://krest.api.onfinality.io/public"
+            "http_api_end": "https://krest.api.onfinality.io/public",
+			"aggregation": false
         },
         {
             "enabled": false,
@@ -58,7 +60,8 @@
             "concurrent_nr": 10000,
 
             "network_name": "peaq",
-            "http_api_end": "https://peaq.api.onfinality.io/public"
+            "http_api_end": "https://peaq.api.onfinality.io/public",
+			"aggregation": false
         }
     ]
 }

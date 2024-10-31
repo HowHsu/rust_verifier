@@ -68,6 +68,7 @@ pub struct Node {
     data_node_con: Address,
     tasks: TaskQueue,
     concurrent_nr: usize,
+    aggregation: bool,
 }
 
 impl Node {
@@ -81,6 +82,7 @@ impl Node {
         scan_block_interval: u64,
         data_node_con: Address,
         concurrent_nr: usize,
+        aggregation: bool,
     ) -> Self {
         Self {
             verifier_id,
@@ -95,6 +97,7 @@ impl Node {
             data_node_con,
             tasks: Arc::new(Mutex::new(VecDeque::new())),
             concurrent_nr,
+            aggregation,
         }
     }
 
@@ -195,9 +198,11 @@ impl Node {
 
             info!("verify res: {}", res);
             if res != 2 {
-                ver_con
-                    .vote(this.verifier_id, req_id, res == 1, this.reqs.clone())
-                    .await;
+                if this.aggregation == false {
+                    ver_con
+                        .vote(this.verifier_id, req_id, res == 1, this.reqs.clone())
+                        .await;
+                }
             }
             drop(permit);
         })
@@ -230,9 +235,11 @@ impl Node {
                     "timeout voting triggered! serive: {}, request id: {}",
                     &service_name, id
                 );
-                ver_con
-                    .vote(this.verifier_id, req_id, false, this.reqs.clone())
-                    .await;
+                if this.aggregation == false {
+                    ver_con
+                        .vote(this.verifier_id, req_id, false, this.reqs.clone())
+                        .await;
+                }
             }
             drop(permit);
         })

@@ -27,6 +27,7 @@ async fn network_handler(net: Network) {
     let url = net.verifier_url;
     let staking_amount = net.verifier_stake_amount;
     let concurrent_nr = net.concurrent_nr;
+    let aggregation = net.aggregation;
 
     info!("blockchain http api end: {}", chain_http_api_end);
     info!("service timeout: {}", service_timeout);
@@ -43,6 +44,7 @@ async fn network_handler(net: Network) {
     info!("seckey: {}", seckey);
 
     info!("concurrent number is: {}", concurrent_nr);
+    info!("aggregation status: {}", aggregation);
 
     let fp = utils::create_http_provider(seckey.clone(), chain_http_api_end.as_str());
     let service_call = ServiceCall::new(fp.clone());
@@ -104,6 +106,7 @@ async fn network_handler(net: Network) {
         scan_block_interval,
         data_node_contract,
         concurrent_nr,
+        aggregation,
     ));
 
     match verifier_node.run().await {

@@ -19,6 +19,7 @@ pub struct Network {
     pub concurrent_nr: usize,
     pub network_name: String,
     pub http_api_end: String,
+    pub aggregation: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
