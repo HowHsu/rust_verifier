@@ -207,6 +207,22 @@ impl Node {
                     ver_con
                         .vote(this.verifier_id, req_id, res == 1, this.reqs.clone())
                         .await;
+                } else {
+                    let aggregator = "127.0.0.1:8080";
+                    match vote::client::send_vote(aggregator, res == 1, req_id, &this.signer).await
+                    {
+                        Ok(()) => {
+                            debug!(
+                                "vote ticket sent, aggregator: {}, res: {}, req_id: {}",
+                                aggregator,
+                                res == 1,
+                                req_id
+                            );
+                        }
+                        Err(e) => {
+                            error!("vote ticket sending error: {}", e);
+                        }
+                    }
                 }
             }
             drop(permit);
@@ -244,6 +260,19 @@ impl Node {
                     ver_con
                         .vote(this.verifier_id, req_id, false, this.reqs.clone())
                         .await;
+                } else {
+                    let aggregator = "127.0.0.1:8080";
+                    match vote::client::send_vote(aggregator, false, req_id, &this.signer).await {
+                        Ok(()) => {
+                            debug!(
+                                "timeout ticket sent, aggregator: {}, res: {}, req_id: {}",
+                                aggregator, false, req_id
+                            );
+                        }
+                        Err(e) => {
+                            error!("timeout ticket sending error: {}", e);
+                        }
+                    }
                 }
             }
             drop(permit);
