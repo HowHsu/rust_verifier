@@ -419,7 +419,7 @@ impl Node {
 
             if self2.aggregation == true {
                 let vote_listen_handle = tokio::spawn(async move {
-                    match vote::listen_loop(self5).await {
+                    match vote::server::listen_loop(self5).await {
                         Ok(()) => {}
                         Err(e) => {
                             error!("failed to create vote listen loop: {}", e);
