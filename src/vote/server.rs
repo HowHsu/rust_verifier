@@ -28,6 +28,23 @@ pub async fn listen_loop(node: Arc<Node>) -> tokio::io::Result<()> {
                         }
                     };
 
+                    let res = vote.res;
+                    let req_id = vote.req_id;
+                    let sig = vote.signature;
+                    let ver_id = vote.ver_id;
+                    let inner_msg = res.to_string() + &req_id.to_string();
+                    let msg = inner_msg.as_bytes();
+                    let rec_addr = match sig.recover_address_from_msg(msg) {
+                        Ok(addr) => addr,
+                        Err(e) => {
+                            error!(
+                                "recover vote signature failed, ver_id: {}, req_id: {}, error: {}",
+                                ver_id, req_id, e
+                            );
+                            return;
+                        }
+                    };
+
                     let reply = b"Message received";
                     if socket.write_all(reply).await.is_ok() {
                         debug!("Reply sent to client");
