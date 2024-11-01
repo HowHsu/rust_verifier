@@ -13,6 +13,7 @@ pub async fn send_vote(
     res: bool,
     req_id: U256,
     signer: &PrivateKeySigner,
+    ver_id: U256,
 ) -> Result<(), Box<dyn Error>> {
     let mut stream = TcpStream::connect(target).await?;
     let signature = signer
@@ -23,6 +24,7 @@ pub async fn send_vote(
         res,
         req_id,
         signature,
+        ver_id,
     };
 
     let encoded: Vec<u8> = bincode::serialize(&vote)?;

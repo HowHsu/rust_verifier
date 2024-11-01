@@ -209,7 +209,14 @@ impl Node {
                         .await;
                 } else {
                     let aggregator = "127.0.0.1:8080";
-                    match vote::client::send_vote(aggregator, res == 1, req_id, &this.signer).await
+                    match vote::client::send_vote(
+                        aggregator,
+                        res == 1,
+                        req_id,
+                        &this.signer,
+                        this.verifier_id,
+                    )
+                    .await
                     {
                         Ok(()) => {
                             debug!(
@@ -262,7 +269,15 @@ impl Node {
                         .await;
                 } else {
                     let aggregator = "127.0.0.1:8080";
-                    match vote::client::send_vote(aggregator, false, req_id, &this.signer).await {
+                    match vote::client::send_vote(
+                        aggregator,
+                        false,
+                        req_id,
+                        &this.signer,
+                        this.verifier_id,
+                    )
+                    .await
+                    {
                         Ok(()) => {
                             debug!(
                                 "timeout ticket sent, aggregator: {}, res: {}, req_id: {}",

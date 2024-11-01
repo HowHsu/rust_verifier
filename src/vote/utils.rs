@@ -6,4 +6,5 @@ pub struct Vote {
     pub res: bool,
     pub req_id: U256,
     pub signature: Signature,
+    pub ver_id: U256,
 }
