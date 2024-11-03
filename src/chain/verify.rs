@@ -37,6 +37,13 @@ impl VerifyCon {
         *self.contract.address()
     }
 
+    pub async fn get_request_status(&self, id: U256) -> bool {
+        let Verify::getRequestStatusReturn { _0 } =
+            self.contract.getRequestStatus(id).call().await.unwrap();
+
+        _0
+    }
+
     async fn get_all_services(
         &self,
     ) -> private::Vec<<Verify::VerifiedService as SolType>::RustType> {

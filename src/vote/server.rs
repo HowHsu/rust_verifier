@@ -29,8 +29,14 @@ pub async fn listen_loop(node: Arc<Node>) -> tokio::io::Result<()> {
                         }
                     };
 
-                    let res = vote.res;
                     let req_id = vote.req_id;
+                    let done = cur_node.verify_con.get_request_status(req_id).await;
+                    if done {
+                        debug!("request {} has been done", req_id);
+                        return;
+                    }
+
+                    let res = vote.res;
                     let sig = vote.signature;
                     let ver_id = vote.ver_id;
                     let inner_msg = res.to_string() + &req_id.to_string();

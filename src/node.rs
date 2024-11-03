@@ -62,7 +62,7 @@ pub struct Node {
     verifier_id: U256,
     service_call: ServiceCall,
     service_node_call: ServiceNodeCall,
-    verify_con: VerifyCon,
+    pub verify_con: VerifyCon,
     http_provider: FP,
     services: ServiceMap,
     reqs: ReqMap,
