@@ -14,7 +14,7 @@ sol!(
     #[allow(missing_docs)]
     #[sol(rpc)]
     Verify,
-    "contracts/abis/verify.json"
+    "contracts/abis/Verifier.json"
 );
 
 use crate::chain::verify::Verify::VerifyInstance;
