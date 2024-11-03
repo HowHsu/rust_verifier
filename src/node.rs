@@ -1,5 +1,5 @@
 use crate::chain::{
-    node::ServiceNodeCall,
+    node::{ServiceNode::NodeInfo, ServiceNodeCall},
     service::{Service, ServiceCall},
     utils::FP,
     verify::VerifyCon,
@@ -52,6 +52,7 @@ struct Task {
 type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn VerifiedService>>>>;
 pub type ReqMap = Arc<RwLock<HashMap<U256, Req>>>;
 type TaskQueue = Arc<Mutex<VecDeque<Task>>>;
+type VerifierSet = Arc<RwLock<HashMap<U256, NodeInfo>>>;
 
 fn cal_req_id(index: usize, raw_id: U256) -> U256 {
     raw_id + (U256::from(index) << 246)
@@ -72,6 +73,7 @@ pub struct Node {
     concurrent_nr: usize,
     aggregation: bool,
     signer: PrivateKeySigner,
+    active_ver: VerifierSet,
 }
 
 impl Node {
@@ -103,6 +105,7 @@ impl Node {
             concurrent_nr,
             aggregation,
             signer,
+            active_ver: Arc::new(RwLock::new(HashMap::new())),
         }
     }
 
@@ -446,6 +449,18 @@ impl Node {
         }
     }
 
+    async fn update_active_verifiers_set(self: Arc<Self>) {
+        let av_up = self
+            .service_node_call
+            .get_active_nodes(self.verify_con.get_con_addr())
+            .await;
+        let mut av_set = self.active_ver.write().await;
+        av_set.clear();
+        for av in av_up {
+            av_set.insert(av.nodeId, av);
+        }
+    }
+
     async fn run_verify_service(self: Arc<Self>, tx: broadcast::Sender<()>) -> Vec<JoinHandle<()>> {
         info!("begin verify service");
         let ser_addrs = self.verify_con.get_all_service_addr_and_name().await;
@@ -455,8 +470,10 @@ impl Node {
             let self2 = self.clone();
             let self3 = self.clone();
             let self5 = self.clone();
+            let self6 = self.clone();
             let mut rx = tx.subscribe();
             let rx2 = tx.subscribe();
+            let mut rx3 = tx.subscribe();
             let service_name = ser.0.clone();
             let service_addr = ser.1.clone();
             let service_node_addr = ser.2.clone();
@@ -476,6 +493,21 @@ impl Node {
                     }
                 });
                 queue_tsks.push(vote_listen_handle);
+
+                let active_verifiers_updater_handle = tokio::spawn(async move {
+                    loop {
+                        match rx3.try_recv() {
+                            Err(broadcast::error::TryRecvError::Empty) => {}
+                            _ => {
+                                break;
+                            }
+                        }
+                        self6.clone().update_active_verifiers_set().await;
+                        sleep(Duration::from_secs(6)).await;
+                    }
+                });
+
+                queue_tsks.push(active_verifiers_updater_handle);
             }
 
             let worker_handle = tokio::spawn(async move {

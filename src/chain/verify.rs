@@ -33,6 +33,10 @@ impl VerifyCon {
         }
     }
 
+    pub fn get_con_addr(&self) -> Address {
+        *self.contract.address()
+    }
+
     async fn get_all_services(
         &self,
     ) -> private::Vec<<Verify::VerifiedService as SolType>::RustType> {

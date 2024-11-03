@@ -11,6 +11,16 @@ sol!(
     #[allow(missing_docs)]
     #[sol(rpc)]
     contract ServiceNode {
+        struct NodeInfo {
+          uint256 nodeId;
+          string name;
+          string bio;
+          string url;
+          address owner;
+          uint256 stake;
+          uint256 busy;
+        }
+
         event NodeRegistered(
             uint256 indexed nodeId,
             string name,
@@ -19,6 +29,7 @@ sol!(
             address owner,
             uint256 stakeAmount
         );
+
         function getUrl(uint256 nodeId) public view returns (string memory);
         function getStake(uint256 nodeId) public view returns (uint256);
         function getMinStake(uint256 nodeId) public view returns (uint256);
@@ -27,6 +38,7 @@ sol!(
         function getTeeType(uint256 nodeId) public view returns (uint32);
         function isActive(uint256 nodeId) public view returns (bool);
         function register(string memory name, string memory bio, string memory url) external payable returns (uint256 id);
+        function getAllActiveNodes() public view returns (NodeInfo[] memory);
     }
 );
 
@@ -98,6 +110,15 @@ impl ServiceNodeCall {
 
         let ServiceNode::isActiveReturn { _0 } =
             service_node.isActive(node_id).call().await.unwrap();
+
+        _0
+    }
+
+    pub async fn get_active_nodes(&self, con_addr: Address) -> Vec<ServiceNode::NodeInfo> {
+        let service_node = ServiceNode::new(con_addr, self.sp.clone());
+
+        let ServiceNode::getAllActiveNodesReturn { _0 } =
+            service_node.getAllActiveNodes().call().await.unwrap();
 
         _0
     }
