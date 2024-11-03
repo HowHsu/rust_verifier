@@ -73,7 +73,7 @@ pub struct Node {
     concurrent_nr: usize,
     aggregation: bool,
     signer: PrivateKeySigner,
-    active_ver: VerifierSet,
+    pub active_ver: VerifierSet,
 }
 
 impl Node {

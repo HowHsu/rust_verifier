@@ -15,6 +15,7 @@ pub async fn listen_loop(node: Arc<Node>) -> tokio::io::Result<()> {
         let (mut socket, addr) = listener.accept().await?;
         debug!("Accepted connection from {:?}", addr);
 
+        let cur_node = node.clone();
         tokio::spawn(async move {
             let mut buffer = [0u8; sz];
 
@@ -44,6 +45,12 @@ pub async fn listen_loop(node: Arc<Node>) -> tokio::io::Result<()> {
                             return;
                         }
                     };
+
+                    let av_set = cur_node.active_ver.read().await;
+                    if av_set.get(&ver_id).unwrap().owner != rec_addr {
+                        error!("verifier {}'s owner is not {}", ver_id, rec_addr);
+                        return;
+                    }
 
                     let reply = b"Message received";
                     if socket.write_all(reply).await.is_ok() {
