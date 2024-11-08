@@ -3,7 +3,10 @@ use alloy::{
     network::{Ethereum, EthereumWallet},
     primitives::{Address, U256},
     providers::{
-        fillers::{ChainIdFiller, FillProvider, GasFiller, JoinFill, NonceFiller, WalletFiller},
+        fillers::{
+            BlobGasFiller, ChainIdFiller, FillProvider, GasFiller, JoinFill, NonceFiller,
+            WalletFiller,
+        },
         Identity, ProviderBuilder, RootProvider,
     },
     signers::local::PrivateKeySigner,
@@ -12,13 +15,15 @@ use alloy::{
 use anyhow::Result;
 use reqwest::{Client, Url};
 
-type JF1 = JoinFill<Identity, GasFiller>;
-type JF2 = JoinFill<JF1, NonceFiller>;
-type JF3 = JoinFill<JF2, ChainIdFiller>;
-type JF4 = JoinFill<JF3, WalletFiller<EthereumWallet>>;
+type JF1 = JoinFill<NonceFiller, ChainIdFiller>;
+type JF2 = JoinFill<BlobGasFiller, JF1>;
+type JF3 = JoinFill<GasFiller, JF2>;
+type JF4 = JoinFill<Identity, JF3>;
+type WF = WalletFiller<EthereumWallet>;
+type JF5 = JoinFill<JF4, WF>;
 pub type HC = Http<Client>;
 type RP = RootProvider<HC>;
-pub type FP = FillProvider<JF4, RP, HC, Ethereum>;
+pub type FP = FillProvider<JF5, RP, HC, Ethereum>;
 
 pub fn create_http_provider(seckey: String, http_url: &str) -> FP {
     let signer: PrivateKeySigner = seckey.parse().unwrap();

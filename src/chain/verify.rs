@@ -13,23 +13,23 @@ use tokio::time::{sleep, Duration};
 sol!(
     #[allow(missing_docs)]
     #[sol(rpc)]
-    Verify,
+    Verifier,
     "contracts/abis/Verifier.json"
 );
 
-use crate::chain::verify::Verify::VerifyInstance;
+use crate::chain::verify::Verifier::VerifierInstance;
 
-type VerifyContract = VerifyInstance<HC, FP>;
+type VerifierContract = VerifierInstance<HC, FP>;
 
 #[derive(Clone)]
-pub struct VerifyCon {
-    contract: VerifyContract,
+pub struct VerifierCon {
+    contract: VerifierContract,
 }
 
-impl VerifyCon {
+impl VerifierCon {
     pub fn new(contract_addr: Address, http_provider: FP) -> Self {
         Self {
-            contract: Verify::new(contract_addr, http_provider),
+            contract: Verifier::new(contract_addr, http_provider),
         }
     }
 
@@ -38,7 +38,7 @@ impl VerifyCon {
     }
 
     pub async fn get_request_status(&self, id: U256) -> bool {
-        let Verify::getRequestStatusReturn { _0 } =
+        let Verifier::getRequestStatusReturn { _0 } =
             self.contract.getRequestStatus(id).call().await.unwrap();
 
         _0
@@ -46,8 +46,8 @@ impl VerifyCon {
 
     async fn get_all_services(
         &self,
-    ) -> private::Vec<<Verify::VerifiedService as SolType>::RustType> {
-        let Verify::getAllServicesReturn { _0 } =
+    ) -> private::Vec<<Verifier::VerifiedService as SolType>::RustType> {
+        let Verifier::getAllServicesReturn { _0 } =
             self.contract.getAllServices().call().await.unwrap();
 
         _0

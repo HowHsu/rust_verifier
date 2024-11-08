@@ -2,7 +2,7 @@ use crate::chain::{
     node::{ServiceNode::NodeInfo, ServiceNodeCall},
     service::{Service, ServiceCall},
     utils::FP,
-    verify::VerifyCon,
+    verify::VerifierCon,
 };
 use crate::s3::data_node::anonymous_get_report;
 #[allow(unused_imports)]
@@ -62,7 +62,7 @@ pub struct Node {
     verifier_id: U256,
     service_call: ServiceCall,
     service_node_call: ServiceNodeCall,
-    pub verify_con: VerifyCon,
+    pub verify_con: VerifierCon,
     http_provider: FP,
     services: ServiceMap,
     reqs: ReqMap,
@@ -79,7 +79,7 @@ pub struct Node {
 impl Node {
     pub fn new(
         verifier_id: U256,
-        verify_con: VerifyCon,
+        verify_con: VerifierCon,
         service_call: ServiceCall,
         service_node_call: ServiceNodeCall,
         http_provider: FP,

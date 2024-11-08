@@ -6,7 +6,7 @@ mod services;
 mod vote;
 
 use alloy::signers::local::PrivateKeySigner;
-use chain::{node::ServiceNodeCall, service::ServiceCall, utils, verify::VerifyCon};
+use chain::{node::ServiceNodeCall, service::ServiceCall, utils, verify::VerifierCon};
 use config::Network;
 use env_logger;
 use log::*;
@@ -52,7 +52,7 @@ async fn network_handler(net: Network) {
     let fp = utils::create_http_provider(seckey.clone(), chain_http_api_end.as_str());
     let service_call = ServiceCall::new(fp.clone());
     let service_node_call = ServiceNodeCall::new(fp.clone());
-    let verify_con = VerifyCon::new(verifier_contract, fp.clone());
+    let verify_con = VerifierCon::new(verifier_contract, fp.clone());
 
     let verifier_id = if verifier_id_str == "".to_owned() {
         info!("verifier id is not provided, start registering this node!");
