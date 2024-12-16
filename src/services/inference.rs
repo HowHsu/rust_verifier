@@ -5,7 +5,8 @@ use async_trait::async_trait;
 use common::tee::verifier::TEEVerifier;
 use log::*;
 use std::collections::HashMap;
-use verifier::gcp_verifier::GcpVerifier;
+use verifier::{gcp_verifier::GcpVerifier, snp_verifier::SnpVerifier};
+use tokio::runtime::Runtime;
 
 pub struct Inference {
     name: String,
@@ -13,7 +14,7 @@ pub struct Inference {
 }
 
 impl Inference {
-    pub fn new(name: &str) -> Self {
+    pub fn new(name: &str) -> Option<Self> {
         let mut tee_verifiers = HashMap::new();
         let image_reference =
             "asia-docker.pkg.dev/bionic-mercury-421809/aizel/aizel_inference:0.0.1";
@@ -32,10 +33,26 @@ impl Inference {
             Box::new(gcp_verifier) as Box<dyn TEEVerifier>,
         );
 
-        Self {
+		let runtime = Runtime::new().unwrap();
+		let snp_verifier_res = runtime.block_on(async {
+			SnpVerifier::new().await
+		});
+        let snp_verifier = match snp_verifier_res {
+            Ok(v) => v,
+            Err(e) => {
+                error!("create SnpGpu verifier failed: {:?}", e);
+                return None;
+            }
+        };
+        tee_verifiers.insert(
+            i32::from(snp_verifier.get_type().unwrap()),
+            Box::new(snp_verifier) as Box<dyn TEEVerifier>,
+        );
+
+        Some(Self {
             name: name.to_owned(),
             tee_verifiers,
-        }
+        })
     }
 }
 

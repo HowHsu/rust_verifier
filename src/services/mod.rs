@@ -10,8 +10,10 @@ use tokio::sync::RwLock;
 type ServiceMap = Arc<RwLock<HashMap<String, Box<dyn Service>>>>;
 pub fn init_services() -> ServiceMap {
     let mut services = HashMap::new();
-    let service = Box::new(Inference::new("Inference")) as Box<dyn Service>;
-    services.insert(service.service_name(), service);
-
+    let infer = Inference::new("Inference");
+    if !infer.is_none() {
+        let service = Box::new(infer.unwrap()) as Box<dyn Service>;
+        services.insert(service.service_name(), service);
+    }
     Arc::new(RwLock::new(services))
 }
