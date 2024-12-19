@@ -77,7 +77,7 @@ pub struct Node {
 }
 
 impl Node {
-    pub fn new(
+    pub async fn new(
         verifier_id: U256,
         verify_con: VerifierCon,
         service_call: ServiceCall,
@@ -96,7 +96,7 @@ impl Node {
             service_call,
             service_node_call,
             http_provider,
-            services: init_services(),
+            services: init_services().await,
             reqs: Arc::new(RwLock::new(HashMap::new())),
             service_timeout,
             scan_block_interval,

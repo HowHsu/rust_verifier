@@ -6,15 +6,14 @@ use common::tee::verifier::TEEVerifier;
 use log::*;
 use std::collections::HashMap;
 use verifier::{gcp_verifier::GcpVerifier, snp_verifier::SnpVerifier};
-use tokio::runtime::Runtime;
 
 pub struct Inference {
     name: String,
-    tee_verifiers: HashMap<i32, Box<dyn TEEVerifier>>,
+    pub tee_verifiers: HashMap<i32, Box<dyn TEEVerifier>>,
 }
 
 impl Inference {
-    pub fn new(name: &str) -> Option<Self> {
+    pub async fn new(name: &str) -> Option<Self> {
         let mut tee_verifiers = HashMap::new();
         let image_reference =
             "asia-docker.pkg.dev/bionic-mercury-421809/aizel/aizel_inference:0.0.1";
@@ -33,10 +32,7 @@ impl Inference {
             Box::new(gcp_verifier) as Box<dyn TEEVerifier>,
         );
 
-		let runtime = Runtime::new().unwrap();
-		let snp_verifier_res = runtime.block_on(async {
-			SnpVerifier::new().await
-		});
+        let snp_verifier_res = SnpVerifier::new().await;
         let snp_verifier = match snp_verifier_res {
             Ok(v) => v,
             Err(e) => {
@@ -100,5 +96,26 @@ impl Service for Inference {
         };
 
         verify_res
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::tee::TEEType;
+
+    #[tokio::test]
+    async fn test_tee_type_snp_gpu() {
+        let test_infer = Inference::new("test_inference").await.unwrap();
+        let gpu_type = TEEType::SnpGpu as i32;
+        let verifier_runner = test_infer.tee_verifiers.get(&gpu_type);
+        assert_eq!(verifier_runner.is_some(), true);
+
+        let report = "AgAAAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAIAAAAAAATSAMAAAAAAAAAAAAAAAAAAAANrPpp+25hSF8Q/wzBOvgSUwC5SlwQ5VKj+YVE7JLjwBvEUTXV+4MnyGiCYL/Ywqfy78A3bWwySC9DiPhHQEpr9ktQJzajiDnAxSeUF6gHEjAsVeKXJoEntuq+UQA4SsOTxSDVK8HTMfCAwdv4S6lTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbsBmN09V/3hkHeofE5hFe9eXYJ+BIk+nJZsAu2TGVFf//////////////////////////////////////////CAAAAAAAE0gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADp+GeopLkIcz2aAcW4RlKRc8Nz3IJTJfi8ydPSNnUfL19C+r72g6eqgP8MvJwxnUVGwFRSQzXveGn0o+fSxY7wCAAAAAAAE0ggNwEAIDcBAAgAAAAAABNIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA3arntLzlDXBC64Lxni14TgJ5Mmo8+pfVO2BN/7ekCg9Gnu3UvrUcyYnsvNSew9z/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUqpf9Iv0Z/l+iGip6rZen9Tdvx+GPRnx6pODDmb7osDR9CaP9hLAMvh0JosMLJr2AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+        verifier_runner
+            .unwrap()
+            .verify(report.to_owned(), true)
+            .await
+            .unwrap();
     }
 }

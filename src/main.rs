@@ -99,19 +99,22 @@ async fn network_handler(net: Network) {
     };
 
     info!("verifier id is: {}", verifier_id);
-    let verifier_node = Arc::new(Node::new(
-        verifier_id,
-        verify_con,
-        service_call,
-        service_node_call,
-        fp,
-        service_timeout,
-        scan_block_interval,
-        data_node_contract,
-        concurrent_nr,
-        aggregation,
-        signer,
-    ));
+    let verifier_node = Arc::new(
+        Node::new(
+            verifier_id,
+            verify_con,
+            service_call,
+            service_node_call,
+            fp,
+            service_timeout,
+            scan_block_interval,
+            data_node_contract,
+            concurrent_nr,
+            aggregation,
+            signer,
+        )
+        .await,
+    );
 
     match verifier_node.run().await {
         Ok(()) => {
